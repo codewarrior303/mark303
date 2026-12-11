@@ -83,11 +83,11 @@ def _print_saved(message: str) -> None:
         reset = "\033[0m"
         line = f"  ✓ {message}"
         width = max(45, len(line) + 2)
-        header_text = "⟦M303⟧  Ｍ Ａ Ｒ Ｋ ３ ０ ３"
+        header_text = "⟦M303⟧  M A R K 3 0 3"
         header_pad = max(2, (width - 23) // 2)
         rule = f"  {gold}" + ("━" * width) + f"{reset}"
         print(
-            f"\n  {' ' * header_pad}{gold_bold}⟦M303⟧{reset}  \033[1mＭ Ａ Ｒ Ｋ ３ ０ ３{reset}\n"
+            f"\n  {' ' * header_pad}{gold_bold}⟦M303⟧{reset}  \033[1mM A R K 3 0 3{reset}\n"
             f"{rule}\n"
             f"  {gold_bold}✓ {message}{reset}\n"
             f"{rule}\n"
@@ -122,7 +122,7 @@ def _run_with_spinner(label: str, fn):
     rule = f"  {gold}" + ("━" * width) + f"{reset}"
     if is_tty:
         sys.stdout.write(
-            f"\033[?25l\n  {' ' * header_pad}{gold_bold}⟦M303⟧{reset}  \033[1mＭ Ａ Ｒ Ｋ ３ ０ ３{reset}\n"
+            f"\033[?25l\n  {' ' * header_pad}{gold_bold}⟦M303⟧{reset}  \033[1mM A R K 3 0 3{reset}\n"
             f"{rule}\n"
             f"  {gold_bold}⠋  {label}{reset}\n"
             f"{rule}\033[1A\r"
