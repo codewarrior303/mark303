@@ -143,6 +143,28 @@ def _ocr_page_image(page: Any) -> str:
         return ""
 
 
+def _clean_ocr_text(ocr_text: str, existing_text: str = "") -> str:
+    """Drop diagram-noise lines and lines already present in extracted text."""
+    existing_lines = {
+        " ".join(line.split()).casefold()
+        for line in existing_text.splitlines()
+        if line.strip()
+    }
+    cleaned: list[str] = []
+    for raw_line in ocr_text.splitlines():
+        line = " ".join(raw_line.split())
+        if not line:
+            continue
+        # Keep lines that contain at least one 2+ char alphanumeric token.
+        if not any(len(token) >= 2 and any(ch.isalnum() for ch in token) for token in line.split()):
+            continue
+        if line.casefold() in existing_lines:
+            continue
+        existing_lines.add(line.casefold())
+        cleaned.append(line)
+    return "\n".join(cleaned)
+
+
 def _pdf_to_markdown(content: bytes) -> str:
     try:
         import pdfplumber
@@ -154,8 +176,8 @@ def _pdf_to_markdown(content: bytes) -> str:
         for index, page in enumerate(pdf.pages, start=1):
             text = (page.extract_text() or "").strip()
             if not text or page.images:
-                ocr_text = _ocr_page_image(page)
-                if ocr_text and ocr_text not in text:
+                ocr_text = _clean_ocr_text(_ocr_page_image(page), text)
+                if ocr_text:
                     text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
             if text:
                 pages.append(f"## Page {index}\n\n{text}")

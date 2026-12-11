@@ -239,10 +239,10 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             lines.append((style, f"{name_line}{' ' * max(0, window_width - get_cwidth(name_line))}\n", click))
             path_style = "class:path.selected" if is_selected else "class:path"
             lines.append((path_style, f"{path_line}{' ' * max(0, window_width - get_cwidth(path_line))}\n", click))
-            if not compact_rows:
+            lines.append((path_style, f"{' ' * window_width}\n", click))
+            if not compact_rows and offset < len(visible) - 1:
                 divider_width = max(4, window_width - item_indent - 2)
-                row_gap = "\n" if not medium_rows and offset < len(visible) - 1 else ""
-                lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n{row_gap}"))
+                lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n"))
         return FormattedText(lines)
 
     def render_details() -> FormattedText:
@@ -367,10 +367,10 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "count": "#778277 bg:#101510",
             "count.active": "bold #d2bd7b bg:#282619",
             "file": "bg:#111510 #e5e4d9",
-            "file.selected": "bold bg:#34452f #fff6dc",
+            "file.selected": "bold #e4c477 bg:#282619",
             "file.divider": "#6c5a2c bg:#111510",
             "path": "bg:#111510 #849184",
-            "path.selected": "bg:#34452f #c5d1b1",
+            "path.selected": "#d2bd7b bg:#282619",
             "empty": "#929c8c",
             "detail.label": "bold #b7a975",
             "detail.name": "bold #f5f0e5",
