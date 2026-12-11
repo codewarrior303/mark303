@@ -176,6 +176,10 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             elif previous is not None and previous[0] == index and now - previous[1] < 0.45:
                 get_app().exit(result=matches[index])
                 return
+            elif path in selected_files:
+                selected_files.remove(path)
+                selected[0] = index
+                last_click[0] = (index, now)
             else:
                 selected_files.clear()
                 selected[0] = index
@@ -225,7 +229,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             style = "class:file.selected" if is_selected else "class:file"
             icon = _file_icon(path.suffix.lower())
             marker = "  ▸ " if index == selected[0] else "    "
-            checkbox = "☑" if path in selected_files else "□"
+            checkbox = "▣" if path in selected_files else "□"
             click = _file_click(index)
             item_indent = len(marker) + len(checkbox) + 1 + len(icon) + 4
             indent = " " * item_indent
@@ -254,8 +258,22 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 ]
             )
         if not matches:
-            message = "\n  Indexing your files…\n" if indexing[0] else "\n  Select a file to see its details.\n"
-            return FormattedText([("class:muted", message)])
+            w = details_window.render_info.window_width if details_window and details_window.render_info else 32
+            h = details_window.render_info.window_height if details_window and details_window.render_info else 12
+            top_pad = max(1, (h - 4) // 2)
+            def center_detail(text: str, style: str) -> tuple[str, str]:
+                pad = max(0, (w - get_cwidth(text)) // 2)
+                return (style, f"{' ' * pad}{text}\n")
+            title = "◈  Indexing files…" if indexing[0] else "◈  No file selected"
+            subtitle = "Scanning workspace" if indexing[0] else "Select a file to see its details."
+            return FormattedText(
+                [
+                    ("class:muted", "\n" * top_pad),
+                    center_detail(title, "class:detail.label"),
+                    center_detail("────────────────────", "class:file.divider"),
+                    center_detail(subtitle, "class:muted"),
+                ]
+            )
         path = next(iter(selected_files)) if selected_files else matches[min(selected[0], len(matches) - 1)]
         try:
             size = _format_size(path.stat().st_size)
@@ -295,6 +313,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         move(1)
 
     @bindings.add("c-down")
+    @bindings.add("c-up")
     def _toggle_selected(event) -> None:
         matches = filtered()
         if not matches:
@@ -370,15 +389,31 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=4, min=32))
     details_window = Window(details_control, wrap_lines=False)
     details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
-    header = Window(
-        FormattedTextControl(
+    def render_header() -> FormattedText:
+        logo = "⟦M303⟧  "
+        brand = "ＭＡＲＫ３０３"
+        total_w = get_cwidth(logo) + get_cwidth(brand)
+        if group_window and group_window.render_info:
+            box_w = group_window.render_info.window_width + 2
+        else:
+            cols = terminal_columns()
+            rows = terminal_rows()
+            show_details = cols >= 112 and rows >= 22
+            total_weight = 1 + 4 + (2 if show_details else 0)
+            box_w = max(22, cols // total_weight)
+        pad = max(2, (box_w - total_w) // 2)
+        return FormattedText(
             [
                 ("class:header", "\n"),
-                ("class:brand.logo", "  ⟦M303⟧  "),
-                ("class:brand", "ＭＡＲＫ３０３"),
-                ("class:brand", "\n"),
+                ("class:header", " " * pad),
+                ("class:brand.logo", logo),
+                ("class:brand", brand),
+                ("class:header", "\n"),
             ]
-        ),
+        )
+
+    header = Window(
+        FormattedTextControl(render_header),
         height=3,
         style="class:header",
     )
@@ -538,7 +573,7 @@ def _group_icon(group: str) -> str:
         "Word": "▧",
         "Excel": "▦",
         "PowerPoint": "◩",
-        "Plain text": "≡",
+        "Plain text": "☰",
         "HTML": "◇",
         "CSV": "▥",
         "JSON": "{ }",
