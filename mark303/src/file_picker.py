@@ -205,8 +205,6 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         if terminal_columns() < 76 or terminal_rows() < 16:
             active_type = selected_group[0] or "All files"
             lines.append(("class:empty", f"  FILE TYPE · {active_type}  (F2/F3 to change)\n"))
-        else:
-            lines.append(("class:file", "\n"))
         for offset, path in enumerate(visible):
             index = start + offset
             relative = str(path.relative_to(root))
@@ -220,6 +218,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             indent = " " * item_indent
             name_line = f"{marker}{checkbox} {icon}    {path.name}"
             path_line = f"{indent}{relative}"
+            lines.append((style, f"{' ' * window_width}\n", click))
             lines.append((style, f"{name_line}{' ' * max(0, window_width - get_cwidth(name_line))}\n", click))
             path_style = "class:path.selected" if is_selected else "class:path"
             lines.append((path_style, f"{path_line}{' ' * max(0, window_width - get_cwidth(path_line))}\n", click))
@@ -479,18 +478,25 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         return app.run(pre_run=lambda: app.create_background_task(index_files()))
     finally:
         # A few terminal emulators can leave SGR mouse reporting enabled if the
-        # UI exits while a mouse event is still being processed. Explicitly
-        # restore normal terminal input before returning to the user's shell.
-        os.write(1, b"\x1b[?1000l\x1b[?1015l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?25h\x1b[0m")
-        if os.name == "posix":
+        # UI exits while a mouse event is still being processed. Disable mouse
+        # tracking with ECHO suppressed, wait briefly for in-flight packets,
+        # flush stdin, then restore terminal attributes.
+        if os.name == "posix" and os.isatty(0):
             try:
                 import termios
 
-                if os.isatty(0):
-                    time.sleep(0.05)
-                    termios.tcflush(0, termios.TCIFLUSH)
+                old_attrs = termios.tcgetattr(0)
+                quiet_attrs = list(old_attrs)
+                quiet_attrs[3] &= ~termios.ECHO
+                termios.tcsetattr(0, termios.TCSANOW, quiet_attrs)
+                os.write(1, b"\x1b[?1003l\x1b[?1006l\x1b[?1015l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m")
+                time.sleep(0.08)
+                termios.tcflush(0, termios.TCIFLUSH)
+                termios.tcsetattr(0, termios.TCSANOW, old_attrs)
             except (ImportError, OSError):
-                pass
+                os.write(1, b"\x1b[?1003l\x1b[?1006l\x1b[?1015l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m")
+        else:
+            os.write(1, b"\x1b[?1003l\x1b[?1006l\x1b[?1015l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m")
 
 
 def _file_icon(suffix: str) -> str:
