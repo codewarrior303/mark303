@@ -11,9 +11,10 @@ from pathlib import Path
 from prompt_toolkit import Application
 from prompt_toolkit.application.current import get_app
 from prompt_toolkit.formatted_text import FormattedText
+from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import Layout, VSplit
-from prompt_toolkit.layout.containers import HSplit, Window
+from prompt_toolkit.layout.containers import ConditionalContainer, HSplit, Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.dimension import Dimension
 from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifier
@@ -36,36 +37,6 @@ GROUPS = (
     ("XML", {".xml"}),
 )
 EXTENSION_GROUP = {extension: name for name, extensions in GROUPS for extension in extensions}
-WORDMARK = {
-    "M": ("█   █", "██ ██", "█ █ █", "█   █", "█   █"),
-    "A": (" ███ ", "█   █", "█████", "█   █", "█   █"),
-    "R": ("████ ", "█   █", "████ ", "█ █  ", "█  ██"),
-    "K": ("█  █ ", "█ █  ", "██   ", "█ █  ", "█  █ "),
-    "3": ("████ ", "    █", " ███ ", "    █", "████ "),
-    "0": (" ███ ", "█   █", "█  ██", "█ █ █", " ███ "),
-}
-BRAND_PREFIX = "  ⟦M303⟧  "
-BRAND_LINES = tuple(
-    " ".join(WORDMARK[character][row] for character in "MARK303")
-    for row in range(5)
-)
-
-
-def _render_brand() -> FormattedText:
-    parts: list[tuple[str, str]] = [
-        ("class:brand.logo", BRAND_PREFIX),
-        ("class:brand.block", BRAND_LINES[0]),
-    ]
-    for line in BRAND_LINES[1:]:
-        parts.extend(
-            [
-                ("class:brand.logo", "\n" + " " * len(BRAND_PREFIX)),
-                ("class:brand.block", line),
-            ]
-        )
-    return FormattedText(parts)
-
-
 def choose_file(root: Path) -> Path | list[Path] | None:
     """Show a styled, searchable picker rooted at the current directory."""
     files: list[Path] = []
@@ -85,6 +56,18 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     bindings = KeyBindings()
     app: Application[Path | list[Path] | None]
     groups = [name for name, _ in GROUPS]
+
+    def terminal_columns() -> int:
+        try:
+            return get_app().output.get_size().columns
+        except Exception:
+            return 120
+
+    def terminal_rows() -> int:
+        try:
+            return get_app().output.get_size().rows
+        except Exception:
+            return 40
 
     def filtered() -> list[Path]:
         query = search.text.strip().casefold()
@@ -130,8 +113,12 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             count_indent = max(1, (sidebar_width - len(count_text)) // 2)
             rule_width = max(4, min(sidebar_width - 4, 24))
             rule_indent = max(1, (sidebar_width - rule_width) // 2)
-            entries.append(("class:category.active" if active else "class:category", f"{' ' * title_indent}{title}\n", handler))
-            entries.append(("class:count.active" if active else "class:count", f"{' ' * count_indent}{count_text}\n", handler))
+            title_line = " " * title_indent + title
+            count_line = " " * count_indent + count_text
+            category_style = "class:category.active" if active else "class:category"
+            count_style = "class:count.active" if active else "class:count"
+            entries.append((category_style, f"{title_line}{' ' * max(0, sidebar_width - get_cwidth(title_line))}\n", handler))
+            entries.append((count_style, f"{count_line}{' ' * max(0, sidebar_width - get_cwidth(count_line))}\n", handler))
             entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
         return FormattedText(entries)
 
@@ -202,10 +189,18 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         selected[0] = min(selected[0], len(matches) - 1)
         window_height = file_window.render_info.window_height if file_window and file_window.render_info else 30
         window_width = file_window.render_info.window_width if file_window and file_window.render_info else 48
-        page_size = max(4, min(100, window_height // 4 + 1))
-        start = max(0, min(selected[0] - 2, len(matches) - page_size))
+        compact_rows = window_height < 18 or window_width < 54
+        medium_rows = not compact_rows and (window_height < 30 or window_width < 78)
+        row_height = 2 if compact_rows else 3 if medium_rows else 4
+        page_size = max(1, min(100, max(1, window_height - 1) // row_height))
+        start = max(0, min(selected[0] - page_size // 3, len(matches) - page_size))
         visible = matches[start : start + page_size]
-        lines: list[tuple[str, str]] = [("class:file", "\n")]
+        lines: list[tuple[str, str]] = []
+        if terminal_columns() < 76 or terminal_rows() < 16:
+            active_type = selected_group[0] or "All files"
+            lines.append(("class:empty", f"  FILE TYPE · {active_type}  (F2/F3 to change)\n"))
+        else:
+            lines.append(("class:file", "\n"))
         for offset, path in enumerate(visible):
             index = start + offset
             relative = str(path.relative_to(root))
@@ -222,9 +217,10 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             lines.append((style, f"{name_line}{' ' * max(0, window_width - get_cwidth(name_line))}\n", click))
             path_style = "class:path.selected" if index == selected[0] else "class:path"
             lines.append((path_style, f"{path_line}{' ' * max(0, window_width - get_cwidth(path_line))}\n", click))
-            divider_width = max(8, window_width - item_indent - 2)
-            row_gap = "\n" if offset < len(visible) - 1 else ""
-            lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n{row_gap}"))
+            if not compact_rows:
+                divider_width = max(4, window_width - item_indent - 2)
+                row_gap = "\n" if not medium_rows and offset < len(visible) - 1 else ""
+                lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n{row_gap}"))
         return FormattedText(lines)
 
     def render_details() -> FormattedText:
@@ -323,7 +319,6 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "header": "bg:#131711",
             "brand": "bold #fff8e6 bg:#131711",
             "brand.logo": "bold #f0cf78 bg:#131711",
-            "brand.block": "bold #e4c477 bg:#131711",
             "search.frame": "bg:#111711",
             "search": "#f5f0e5 bg:#111711",
             "frame.border": "#334039",
@@ -357,21 +352,53 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     details_window = Window(details_control, wrap_lines=False)
     details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
     header = Window(
-        FormattedTextControl(_render_brand()),
-        height=len(BRAND_LINES),
-        style="class:header",
-    )
-    footer = Window(
         FormattedTextControl(
             [
+                ("class:brand.logo", "  ⟦M303⟧  "),
+                ("class:brand", "M A R K 3 0 3"),
+            ]
+        ),
+        height=1,
+        style="class:header",
+    )
+    def render_footer() -> FormattedText:
+        columns = terminal_columns()
+        if columns < 56:
+            return FormattedText([
+                ("class:footer.key", "F2/3 "), ("class:footer", "type  "),
+                ("class:footer.key", "↑↓ "), ("class:footer", "move  "),
+                ("class:footer.key", "^↓ "), ("class:footer", "multi  "),
+                ("class:footer.key", "↵ "), ("class:footer", "open  "),
+                ("class:footer.key", "ESC "), ("class:footer", "quit"),
+            ])
+        if columns < 76:
+            return FormattedText([
+                ("class:footer.key", " TYPE "), ("class:footer", "search  "),
+                ("class:footer.key", "F2/F3 "), ("class:footer", "type  "),
+                ("class:footer.key", "↑↓ "), ("class:footer", "move  "),
+                ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
+                ("class:footer.key", "ESC "), ("class:footer", "quit"),
+            ])
+        if columns < 112:
+            return FormattedText([
+                ("class:footer.key", " TYPE "), ("class:footer", "search  "),
+                ("class:footer.key", "F2/F3 "), ("class:footer", "type  "),
+                ("class:footer.key", "↑ ↓ "), ("class:footer", "select  "),
+                ("class:footer.key", "CTRL+↓ "), ("class:footer", "multi  "),
+                ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
+                ("class:footer.key", "ESC "), ("class:footer", "quit"),
+            ])
+        return FormattedText([
                 ("class:footer.key", "  TYPE "), ("class:footer", "filename search   "),
                 ("class:footer.key", "F2/F3 "), ("class:footer", "file type   "),
                 ("class:footer.key", "↑ ↓ "), ("class:footer", "select   "),
                 ("class:footer.key", "CTRL+CLICK / CTRL+↓ "), ("class:footer", "multi-select   "),
                 ("class:footer.key", "ENTER "), ("class:footer", "convert · multiple → ZIP   "),
                 ("class:footer.key", "ESC "), ("class:footer", "quit  "),
-            ]
-        ),
+            ])
+
+    footer = Window(
+        FormattedTextControl(render_footer),
         height=1,
         style="class:footer",
     )
@@ -379,7 +406,16 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         [
             header,
             Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
-            VSplit([group_frame, files_frame, details_frame], padding=0, padding_char="│", padding_style="class:frame.border"),
+            VSplit(
+                [
+                    ConditionalContainer(group_frame, Condition(lambda: terminal_columns() >= 76 and terminal_rows() >= 16)),
+                    files_frame,
+                    ConditionalContainer(details_frame, Condition(lambda: terminal_columns() >= 112 and terminal_rows() >= 22)),
+                ],
+                padding=0,
+                padding_char="│",
+                padding_style="class:frame.border",
+            ),
             footer,
         ],
         padding=0,
@@ -412,6 +448,14 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         # UI exits while a mouse event is still being processed. Explicitly
         # restore normal terminal input before returning to the user's shell.
         os.write(1, b"\x1b[?1000l\x1b[?1015l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?25h\x1b[0m")
+        if os.name == "posix":
+            try:
+                import termios
+
+                if os.isatty(0):
+                    termios.tcflush(0, termios.TCIFLUSH)
+            except (ImportError, OSError):
+                pass
 
 
 def _file_icon(suffix: str) -> str:
