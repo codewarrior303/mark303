@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .init import Mark303, __version__
 from .file_picker import EXTENSION_GROUP, choose_file
-from .output_paths import markdown_output_path
+from .output_paths import ensure_output_directories, markdown_output_path
 
 
 def main() -> int:
@@ -18,6 +18,12 @@ def main() -> int:
     parser.add_argument("-o", "--output", type=Path, help="Custom Markdown output path")
     parser.add_argument("--version", action="version", version=f"Mark303 {__version__}")
     args = parser.parse_args()
+
+    try:
+        ensure_output_directories()
+    except OSError as exc:
+        print(f"Mark303: could not prepare Documents/Mark303 folders: {exc}", file=sys.stderr)
+        return 1
 
     source_path = args.source
     if not source_path:

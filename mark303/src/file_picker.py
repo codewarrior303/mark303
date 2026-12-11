@@ -37,6 +37,7 @@ GROUPS = (
     ("XML", {".xml"}),
 )
 EXTENSION_GROUP = {extension: name for name, extensions in GROUPS for extension in extensions}
+GROUP_ORDER = {name: index for index, (name, _) in enumerate(GROUPS)}
 def choose_file(root: Path) -> Path | list[Path] | None:
     """Show a styled, searchable picker rooted at the current directory."""
     files: list[Path] = []
@@ -107,18 +108,18 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             active = group == selected_group[0]
             handler = _group_click(group)
             icon = "▣" if group is None else _group_icon(group)
-            title = f"{'›' if active else ' '}  {icon}  {label}"
-            title_indent = max(1, (sidebar_width - len(title)) // 2)
+            title = f"  {'›' if active else ' '} {icon}  {label}"
+            title_width = get_cwidth(title)
             count_text = str(count)
-            count_indent = max(1, (sidebar_width - len(count_text)) // 2)
             rule_width = max(4, min(sidebar_width - 4, 24))
             rule_indent = max(1, (sidebar_width - rule_width) // 2)
-            title_line = " " * title_indent + title
-            count_line = " " * count_indent + count_text
             category_style = "class:category.active" if active else "class:category"
             count_style = "class:count.active" if active else "class:count"
-            entries.append((category_style, f"{title_line}{' ' * max(0, sidebar_width - get_cwidth(title_line))}\n", handler))
-            entries.append((count_style, f"{count_line}{' ' * max(0, sidebar_width - get_cwidth(count_line))}\n", handler))
+            gap = max(1, sidebar_width - title_width - get_cwidth(count_text))
+            row_width = title_width + gap + get_cwidth(count_text)
+            entries.append((category_style, title, handler))
+            entries.append((count_style, f"{' ' * gap}{count_text}", handler))
+            entries.append((category_style, f"{' ' * max(0, sidebar_width - row_width)}\n", handler))
             entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
         return FormattedText(entries)
 
@@ -343,26 +344,59 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "muted": "#89958d",
             "footer": "bg:#131711 #b5b8aa",
             "footer.key": "bold #e4c477 bg:#131711",
+            "footer.credit": "bold #e4c477 bg:#131711",
         }
     )
     group_window = Window(groups_control, wrap_lines=False, style="class:sidebar")
     group_frame = Frame(group_window, title=" FILE TYPES ", width=Dimension(weight=1, min=20))
     file_window = Window(files_control, wrap_lines=False, style="")
-    files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=4, min=32))
+    files_frame = Frame(file_window, title=" ⌕  SEARCH FILES ", width=Dimension(weight=4, min=32))
     details_window = Window(details_control, wrap_lines=False)
     details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
     header = Window(
         FormattedTextControl(
             [
                 ("class:brand.logo", "  ⟦M303⟧  "),
-                ("class:brand", "M A R K 3 0 3"),
+                ("class:brand", "ＭＡＲＫ３０３"),
+                ("class:brand", "\n"),
             ]
         ),
-        height=1,
+        height=2,
         style="class:header",
     )
     def render_footer() -> FormattedText:
         columns = terminal_columns()
+        full = [
+            ("class:footer.key", "  TYPE "), ("class:footer", "filename search   "),
+            ("class:footer.key", "F2/F3 "), ("class:footer", "file type   "),
+            ("class:footer.key", "↑ ↓ "), ("class:footer", "select   "),
+            ("class:footer.key", "CTRL+CLICK / CTRL+↓ "), ("class:footer", "multi-select   "),
+            ("class:footer.key", "ENTER "), ("class:footer", "convert · multiple → ZIP   "),
+            ("class:footer.key", "ESC "), ("class:footer", "quit  "),
+        ]
+        compact = [
+            ("class:footer.key", "TYPE "), ("class:footer", "search  "),
+            ("class:footer.key", "F2/3 "), ("class:footer", "type  "),
+            ("class:footer.key", "↑↓ "), ("class:footer", "move  "),
+            ("class:footer.key", "^↓ "), ("class:footer", "multi  "),
+            ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
+            ("class:footer.key", "ESC "), ("class:footer", "quit"),
+        ]
+        credit = "Develop by Ahnaf Shahriar Abir"
+
+        def align_credit(parts: list[tuple[str, str]]) -> FormattedText | None:
+            content_width = sum(get_cwidth(text) for _, text in parts)
+            gap = columns - content_width - get_cwidth(credit)
+            if gap < 2:
+                return None
+            return FormattedText(parts + [("class:footer", " " * gap), ("class:footer.credit", credit)])
+
+        aligned = align_credit(full)
+        if aligned is not None:
+            return aligned
+        aligned = align_credit(compact)
+        if aligned is not None:
+            return aligned
         if columns < 56:
             return FormattedText([
                 ("class:footer.key", "F2/3 "), ("class:footer", "type  "),
@@ -379,23 +413,9 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
                 ("class:footer.key", "ESC "), ("class:footer", "quit"),
             ])
-        if columns < 112:
-            return FormattedText([
-                ("class:footer.key", " TYPE "), ("class:footer", "search  "),
-                ("class:footer.key", "F2/F3 "), ("class:footer", "type  "),
-                ("class:footer.key", "↑ ↓ "), ("class:footer", "select  "),
-                ("class:footer.key", "CTRL+↓ "), ("class:footer", "multi  "),
-                ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
-                ("class:footer.key", "ESC "), ("class:footer", "quit"),
-            ])
-        return FormattedText([
-                ("class:footer.key", "  TYPE "), ("class:footer", "filename search   "),
-                ("class:footer.key", "F2/F3 "), ("class:footer", "file type   "),
-                ("class:footer.key", "↑ ↓ "), ("class:footer", "select   "),
-                ("class:footer.key", "CTRL+CLICK / CTRL+↓ "), ("class:footer", "multi-select   "),
-                ("class:footer.key", "ENTER "), ("class:footer", "convert · multiple → ZIP   "),
-                ("class:footer.key", "ESC "), ("class:footer", "quit  "),
-            ])
+        if columns < 107:
+            return FormattedText(compact)
+        return FormattedText(full)
 
     footer = Window(
         FormattedTextControl(render_footer),
@@ -405,7 +425,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     body = HSplit(
         [
             header,
-            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
+            Frame(search, style="class:search.frame", height=3),
             VSplit(
                 [
                     ConditionalContainer(group_frame, Condition(lambda: terminal_columns() >= 76 and terminal_rows() >= 16)),
@@ -511,7 +531,13 @@ def _find_files(root: Path) -> list[Path]:
             path = Path(current) / name
             if path.suffix.lower() in EXTENSION_GROUP and not _is_hidden(path) and not path.is_symlink() and path.is_file():
                 results.append(path)
-    return sorted(results, key=lambda path: (EXTENSION_GROUP[path.suffix.lower()], str(path).casefold()))
+    return sorted(
+        results,
+        key=lambda path: (
+            GROUP_ORDER[EXTENSION_GROUP[path.suffix.lower()]],
+            str(path).casefold(),
+        ),
+    )
 
 
 def _is_hidden(path: Path) -> bool:
