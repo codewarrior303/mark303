@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/codewarrior303/mark303"><img src="https://img.shields.io/github/stars/codewarrior303/mark303?style=flat-square&label=GitHub%20stars&color=e4c477" alt="GitHub stars"></a>
-  <img src="https://img.shields.io/badge/version-v1.0.1-6f9e83?style=flat-square" alt="Mark303 version 1.0.1">
+  <img src="https://img.shields.io/badge/version-v1.0.2-6f9e83?style=flat-square" alt="Mark303 version 1.0.2">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-7287a3?style=flat-square" alt="Available for Windows, macOS, and Linux">
   <img src="https://img.shields.io/badge/install-from%20GitHub-c6a86a?style=flat-square" alt="Install from GitHub">
 </p>
@@ -91,8 +91,17 @@ If Mark303 was installed before these folders were added, run the install comman
 
 ### Where converted files go
 
-- **One file:** saved as Markdown in `Documents/Mark303/<File type>/`, keeping its folder path.
-- **Multiple files:** saved together in a ZIP under `Documents/Mark303/ZIP/`. The ZIP contains a `Mark303` folder with the converted Markdown files grouped by type.
+- **One file:** saved directly in its type folder, for example `Documents/Mark303/Excel/report.md`. Mark303 does not create a `Downloads` subfolder.
+- **Multiple files:** saved as `Documents/Mark303/ZIP/Mark303 - YYYY-MM-DD.zip`. Extracting it creates one dated folder containing all selected Markdown files directly, with no extra type or source folders.
+
+If two converted files have the same name, Mark303 adds a number to the new Markdown filename so it does not overwrite the earlier file.
+
+```text
+After extracting Mark303 - YYYY-MM-DD.zip:
+Mark303 - YYYY-MM-DD/
+├── report.md
+└── notes.md
+```
 
 You can also convert a file directly:
 

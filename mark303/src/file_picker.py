@@ -19,6 +19,8 @@ from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifi
 from prompt_toolkit.styles import Style
 from prompt_toolkit.widgets import Frame, TextArea
 
+from .output_paths import markdown_output_path
+
 
 GROUPS = (
     ("PDF", {".pdf"}),
@@ -159,7 +161,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
 
         selected[0] = min(selected[0], len(matches) - 1)
         window_height = file_window.render_info.window_height if file_window and file_window.render_info else 30
-        page_size = max(8, min(100, window_height // 2 + 2))
+        window_width = file_window.render_info.window_width if file_window and file_window.render_info else 48
+        page_size = max(5, min(100, window_height // 3 + 2))
         start = max(0, min(selected[0] - 2, len(matches) - page_size))
         visible = matches[start : start + page_size]
         lines: list[tuple[str, str]] = []
@@ -174,6 +177,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             click = _file_click(index)
             lines.append((style, f"{marker}{checkbox} {icon}  {path.name}\n", click))
             lines.append(("class:path.selected" if index == selected[0] else "class:path", f"        {relative}\n", click))
+            divider_width = max(8, min(window_width - 10, 48))
+            lines.append(("class:file.divider", f"        {'─' * divider_width}\n"))
         return FormattedText(lines)
 
     def render_details() -> FormattedText:
@@ -184,8 +189,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                     ("class:detail.label", "\n  MULTIPLE FILES SELECTED\n"),
                     ("class:detail.name", f"\n  {len(selected_files)} documents ready\n"),
                     ("class:detail.label", "\n  OUTPUT\n"),
-                    ("class:detail.output", "\n  ZIP · Documents/Mark303/ZIP\n"),
-                    ("class:detail.note", "\n  Converted Markdown files will be packaged together.\n"),
+                    ("class:detail.output", "\n  Mark303 - YYYY-MM-DD.zip · Documents/Mark303/ZIP\n"),
+                    ("class:detail.note", "\n  Extract one dated folder with all selected files.\n"),
                 ]
             )
         if not matches:
@@ -197,7 +202,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         except OSError:
             size = "Unavailable"
         relative = str(path.relative_to(root))
-        output = Path(EXTENSION_GROUP[path.suffix.lower()]) / path.relative_to(root).with_suffix(".md")
+        category = EXTENSION_GROUP[path.suffix.lower()]
+        output = markdown_output_path(path, category).relative_to(Path.home() / "Documents" / "Mark303")
         return FormattedText(
             [
                 ("class:detail.label", "\n  SELECTED FILE\n"),
@@ -207,7 +213,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 ("class:detail.value", f"\n  {relative}\n"),
                 ("class:detail.label", "\n  OUTPUT\n"),
                 ("class:detail.output", f"\n  {output.as_posix()} · Documents/Mark303\n"),
-                ("class:detail.note", "\n  Saved in its file type folder, preserving the source folder path.\n"),
+                ("class:detail.note", "\n  Saved directly in its file type folder.\n"),
             ]
         )
 
@@ -278,6 +284,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "count.active": "bold #d2bd7b bg:#282619",
             "file": "bg:#111510 #e5e4d9",
             "file.selected": "bold bg:#34452f #fff6dc",
+            "file.divider": "#6c5a2c bg:#111510",
             "path": "bg:#111510 #849184",
             "path.selected": "bg:#34452f #c5d1b1",
             "empty": "#929c8c",

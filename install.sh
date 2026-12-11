@@ -3,9 +3,9 @@ set -eu
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != "dumb" ]; then
     esc=$(printf '\033')
-    accent="${esc}[38;5;110m"
-    muted="${esc}[38;5;245m"
-    success="${esc}[38;5;114m"
+    accent="${esc}[38;2;228;196;119m"
+    muted="${esc}[38;2;183;169;117m"
+    success="${esc}[1;38;2;228;196;119m"
     reset="${esc}[0m"
 else
     accent=''
@@ -15,14 +15,13 @@ else
 fi
 
 show_brand() {
-    printf '\n%s  ┌──────────────────────────────────────────────┐%s\n' "$accent" "$reset"
-    printf '%s  │  ⟦M303⟧  Mark303                             │%s\n' "$accent" "$reset"
-    printf '%s  │          DOCUMENT CONVERSION                │%s\n' "$muted" "$reset"
-    printf '%s  └──────────────────────────────────────────────┘%s\n\n' "$accent" "$reset"
+    printf '\n%s  ⟦M303⟧  M A R K 3 0 3%s\n' "$accent" "$reset"
+    printf '%s  DOCUMENT CONVERSION%s\n' "$muted" "$reset"
+    printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$accent" "$reset"
 }
 
 show_step() {
-    printf '%s  %s%s\n' "$muted" "$1" "$reset"
+    printf '%s  ◆ %s%s  %s%s%s\n' "$accent" "$1" "$reset" "$muted" "$2" "$reset"
 }
 
 run_with_spinner() {
@@ -58,13 +57,13 @@ run_with_spinner() {
     printf '\033[?25l'
     while [ ! -f "$spinner_status" ]; do
         spinner_frame=$(printf '%s' "$spinner_frames" | cut -c $((spinner_index % 4 + 1)) )
-        printf '\r\033[38;5;179m  %s  %s\033[0m' "$spinner_frame" "$spinner_label"
+        printf '\r%s  %s  %s%s' "$accent" "$spinner_frame" "$spinner_label" "$reset"
         spinner_index=$((spinner_index + 1))
         sleep 0.1
     done
 
     if wait "$spinner_pid"; then
-        printf '\r\033[38;5;114m  ✓  %s complete.\033[0m\n' "$spinner_label"
+        printf '\r%s  ✓  %s complete.%s\n' "$success" "$spinner_label" "$reset"
         rm -f "$spinner_log" "$spinner_status"
     else
         command_status=$?
@@ -89,6 +88,10 @@ if [ "${1:-}" = "--uninstall" ]; then
     tool_bin="$HOME/.local/bin"
     if [ -n "$uv_bin" ]; then
         tool_bin=$("$uv_bin" tool dir --bin 2>/dev/null || printf '%s' "$tool_bin")
+    fi
+
+    show_step '01 / 03' 'Uninstall Mark303 and its app environment'
+    if [ -n "$uv_bin" ]; then
         installed_tools=$("$uv_bin" tool list 2>/dev/null | awk '/^[^ -][^ ]* v/ {print $1}')
         for package_name in mark303 markitdown; do
             case " $installed_tools " in
@@ -101,14 +104,14 @@ if [ "${1:-}" = "--uninstall" ]; then
         done
     fi
 
-    show_step '[1/2]  Removing Mark303 and its command shortcuts'
+    show_step '02 / 03' 'Remove the Mark303 command shortcuts'
     for alias in m303 md Md MD; do
         if [ -L "$tool_bin/$alias" ] && { [ "$(readlink "$tool_bin/$alias")" = "mark303" ] || [ "$(readlink "$tool_bin/$alias")" = "markitdown" ]; }; then
             rm -f "$tool_bin/$alias"
         fi
     done
 
-    show_step '[2/2]  Cleaning Mark303 shell setup'
+    show_step '03 / 03' 'Clean Mark303 shell configuration'
     for profile_file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME/.zshrc" "$HOME/.config/fish/config.fish"; do
         [ -f "$profile_file" ] || continue
         sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d; /# >>> Mark303 CLI aliases >>>/,/# <<< Mark303 CLI aliases <<</d' "$profile_file" > "$profile_file.tmp"
@@ -116,16 +119,16 @@ if [ "${1:-}" = "--uninstall" ]; then
         rm -f "$profile_file.tmp"
     done
 
-    printf '\n%s  ┌──────────────────────────────────────────────┐%s\n' "$success" "$reset"
-    printf '%s  │  ✓  MARK303 UNINSTALL COMPLETE               │%s\n' "$success" "$reset"
-    printf '%s  │     App and Mark303 shell setup removed.      │%s\n' "$success" "$reset"
-    printf '%s  └──────────────────────────────────────────────┘%s\n' "$success" "$reset"
-    printf '     Restart your terminal to finish refreshing commands.\n\n'
+    printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
+    printf '%s  ✓  MARK303 UNINSTALLED%s\n' "$success" "$reset"
+    printf '%s     App and command setup removed.%s\n' "$muted" "$reset"
+    printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
+    printf '     Restart the terminal to finish cleanup.\n\n'
     exit 0
 fi
 
 show_brand
-show_step '[1/5]  Preparing the Python runtime'
+show_step '01 / 04' 'Prepare the Python runtime'
 if command -v uv >/dev/null 2>&1; then
     uv_bin=$(command -v uv)
 else
@@ -139,11 +142,10 @@ else
     uv_bin="$uv_install_dir/uv"
 fi
 
-show_step '[2/5]  Resolving and downloading Mark303'
-show_step '[3/5]  Installing the app and dependencies'
-run_with_spinner 'Installing Mark303' "$uv_bin" tool install --upgrade --from 'git+https://github.com/codewarrior303/mark303.git#subdirectory=mark303' mark303
+show_step '02 / 04' 'Download and install Mark303'
+run_with_spinner 'Installing Mark303 and dependencies' "$uv_bin" tool install --upgrade --from 'git+https://github.com/codewarrior303/mark303.git#subdirectory=mark303' mark303
 "$uv_bin" tool uninstall markitdown >/dev/null 2>&1 || true
-show_step '[4/5]  Setting up the m303 command'
+show_step '03 / 04' 'Configure the m303 command'
 "$uv_bin" tool update-shell >/dev/null 2>&1
 
 tool_bin=$("$uv_bin" tool dir --bin)
@@ -202,16 +204,13 @@ EOF
         ;;
 esac
 
-show_step '[5/5]  Preparing Documents/Mark303 output folders'
+show_step '04 / 04' 'Create your Documents/Mark303 folders'
 output_dir="$HOME/Documents/Mark303"
 for folder in PDF Word Excel PowerPoint 'Plain text' HTML CSV JSON XML ZIP; do
     mkdir -p "$output_dir/$folder"
 done
 
-printf '\n%s  ┌──────────────────────────────────────────────┐%s\n' "$success" "$reset"
-printf '%s  │  ✓  MARK303 IS READY                         │%s\n' "$success" "$reset"
-printf '%s  │     Your documents are ready to convert.      │%s\n' "$success" "$reset"
-printf '%s  └──────────────────────────────────────────────┘%s\n' "$success" "$reset"
-printf '     Open a new terminal and run %sm303%s to start.\n\n' "$accent" "$reset"
-printf '     Already in this terminal? Run:\n'
-printf '       unalias m303 2>/dev/null; hash -r; export PATH="%s:$PATH"\n\n' "$tool_bin"
+printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
+printf '%s  ✓  MARK303 IS READY%s\n' "$success" "$reset"
+printf '%s     Open a new terminal and run m303.%s\n' "$muted" "$reset"
+printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$success" "$reset"

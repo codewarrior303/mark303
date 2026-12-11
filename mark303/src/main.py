@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .init import Mark303, __version__
 from .file_picker import EXTENSION_GROUP, choose_file
+from .output_paths import markdown_output_path
 
 
 def main() -> int:
@@ -29,14 +30,14 @@ def main() -> int:
             return 0
         if isinstance(selected, list):
             try:
-                archive = _convert_many(selected, Path.cwd())
+                archive = _convert_many(selected)
             except Exception as exc:
                 print(f"Mark303: {exc}", file=sys.stderr)
                 return 1
             print(f"Saved {len(selected)} Markdown files to {archive}")
             return 0
         try:
-            output = _convert_one(selected, Path.cwd())
+            output = _convert_one(selected)
         except Exception as exc:
             print(f"Mark303: {exc}", file=sys.stderr)
             return 1
@@ -48,7 +49,7 @@ def main() -> int:
     try:
         source = Path(source_path)
         result = Mark303().convert(source_path)
-        output = args.output or _single_output_path(source, source.resolve().parent)
+        output = args.output or markdown_output_path(source, EXTENSION_GROUP[source.suffix.lower()])
         if output.resolve() == source.resolve():
             raise ValueError("Output path must not overwrite the input file.")
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -61,29 +62,25 @@ def main() -> int:
     return 0
 
 
-def _single_output_path(source: Path, root: Path) -> Path:
-    relative = source.resolve().relative_to(root.resolve()).with_suffix(".md")
-    category = EXTENSION_GROUP[source.suffix.lower()]
-    return Path.home() / "Documents" / "Mark303" / category / relative
-
-
-def _convert_one(source: Path, root: Path) -> Path:
+def _convert_one(source: Path) -> Path:
     result = Mark303().convert(source)
-    output = _single_output_path(source, root)
+    output = markdown_output_path(source, EXTENSION_GROUP[source.suffix.lower()])
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(result.text_content, encoding="utf-8")
     return output
 
 
-def _convert_many(sources: list[Path], root: Path) -> Path:
+def _convert_many(sources: list[Path]) -> Path:
     zip_directory = Path.home() / "Documents" / "Mark303" / "ZIP"
     zip_directory.mkdir(parents=True, exist_ok=True)
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    archive = zip_directory / f"Mark303_{timestamp}.zip"
+    timestamp = datetime.now().strftime("%Y-%m-%d")
+    archive_name = f"Mark303 - {timestamp}"
+    archive = zip_directory / f"{archive_name}.zip"
     suffix = 2
     while archive.exists():
-        archive = zip_directory / f"Mark303_{timestamp}_{suffix}.zip"
+        archive_name = f"Mark303 - {timestamp} ({suffix})"
+        archive = zip_directory / f"{archive_name}.zip"
         suffix += 1
 
     temporary = tempfile.NamedTemporaryFile(prefix=".mark303-", suffix=".zip", dir=zip_directory, delete=False)
@@ -94,20 +91,15 @@ def _convert_many(sources: list[Path], root: Path) -> Path:
         with zipfile.ZipFile(temporary_path, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
             for source in sources:
                 result = Mark303().convert(source)
-                relative = source.resolve().relative_to(root.resolve())
-                category = EXTENSION_GROUP[source.suffix.lower()]
-                member = Path(category) / relative.with_suffix(".md")
-                name = member.as_posix()
-                if name.casefold() in used_names:
-                    member = Path(category) / relative.with_name(f"{relative.stem} [{source.suffix.lstrip('.')}].md")
-                    name = member.as_posix()
-                    duplicate = 2
-                    while name.casefold() in used_names:
-                        member = Path(category) / relative.with_name(f"{relative.stem} [{source.suffix.lstrip('.')} {duplicate}].md")
-                        name = member.as_posix()
-                        duplicate += 1
-                used_names.add(name.casefold())
-                bundle.writestr(f"Mark303/{name}", result.text_content.encode("utf-8"))
+                filename = f"{source.stem}.md"
+                name_key = filename.casefold()
+                duplicate = 2
+                while name_key in used_names:
+                    filename = f"{source.stem} ({duplicate}).md"
+                    name_key = filename.casefold()
+                    duplicate += 1
+                used_names.add(name_key)
+                bundle.writestr(f"{archive_name}/{filename}", result.text_content.encode("utf-8"))
         temporary_path.replace(archive)
     except Exception:
         temporary_path.unlink(missing_ok=True)

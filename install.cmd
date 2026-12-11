@@ -12,7 +12,7 @@ echo   ^|  [[M303]]  MARK303                            ^|
 echo   ^|          DOCUMENT CONVERSION                 ^|
 echo   +------------------------------------------------+
 echo.
-echo   [1/5]  Preparing the Python runtime
+echo   [01/04]  Prepare the Python runtime
 
 rem Preserve an existing CMD AutoRun configuration. Reinstall is safe when our loader is already registered.
 set "AUTORUN_CHECK=%TEMP%\mark303-autorun-%RANDOM%.txt"
@@ -66,7 +66,7 @@ set "UV_EXE=%UV_INSTALL_DIR%\uv.exe"
 
 :have_uv
 if not exist "%UV_TOOL_BIN_DIR%" mkdir "%UV_TOOL_BIN_DIR%"
-echo   [2/5]  Resolving and downloading Mark303
+echo   [02/04]  Download and install Mark303
 mkdir "%WORK_DIR%\source" 2>nul
 set "SOURCE_ARCHIVE=%WORK_DIR%\source.zip"
 curl.exe --fail --location --silent --show-error "https://github.com/codewarrior303/mark303/archive/refs/heads/main.zip" --output "%SOURCE_ARCHIVE%"
@@ -83,7 +83,6 @@ if not defined PROJECT_DIR (
     goto :fail
 )
 
-echo   [3/5]  Installing the app and dependencies
 "%UV_EXE%" tool install --upgrade --from "%PROJECT_DIR%" mark303 > "%WORK_DIR%\install.log" 2>&1
 if errorlevel 1 (
     type "%WORK_DIR%\install.log"
@@ -102,7 +101,7 @@ if exist "%LOCALAPPDATA%\MarkItDown\mdinit.cmd" del "%LOCALAPPDATA%\MarkItDown\m
 if exist "%LOCALAPPDATA%\MarkItDown" rmdir "%LOCALAPPDATA%\MarkItDown" >nul 2>&1
 
 set "INSTALL_DIR=%LOCALAPPDATA%\Mark303"
-echo   [4/5]  Setting up the m303 command
+echo   [03/04]  Configure the m303 command
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if exist "%INSTALL_DIR%\mdinit.cmd" del "%INSTALL_DIR%\mdinit.cmd"
 set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
@@ -120,7 +119,7 @@ reg add "%REG_KEY%" /v AutoRun /t REG_SZ /d "call %INIT_SHORT%" /f >nul
 if errorlevel 1 goto :fail
 
 call "%INIT_FILE%"
-echo   [5/5]  Preparing Documents\Mark303 output folders
+echo   [04/04]  Create Documents\Mark303 folders
 set "OUTPUT_DIR=%USERPROFILE%\Documents\Mark303"
 if not exist "%OUTPUT_DIR%" (
     mkdir "%OUTPUT_DIR%"
@@ -137,11 +136,10 @@ if not exist "%OUTPUT_DIR%\Plain text" (
     if errorlevel 1 goto :fail
 )
 echo.
-echo   +------------------------------------------------+
-echo   ^|  [OK] MARK303 IS READY                         ^|
-echo   ^|       Your documents are ready to convert.      ^|
-echo   +------------------------------------------------+
-echo   Open a new Command Prompt and run m303 to start.
+echo   ================================================
+echo     [OK] MARK303 IS READY
+echo     Open a new Command Prompt and run m303.
+echo   ================================================
 echo.
 rmdir /s /q "%WORK_DIR%" >nul 2>&1
 endlocal

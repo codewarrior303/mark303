@@ -6,7 +6,7 @@
 
 </div>
 
-Mark303 converts PDF, PowerPoint, Word, Excel, HTML, CSV, JSON, XML, and plain text files into Markdown. Single conversions are saved in `Documents/Mark303/<file type>/`; multi-file conversions create a ZIP in `Documents/Mark303/ZIP/`. The Python package and import name are `mark303`.
+Mark303 converts PDF, PowerPoint, Word, Excel, HTML, CSV, JSON, XML, and plain text files into Markdown. Single conversions are saved directly in `Documents/Mark303/<file type>/`; multi-file conversions create `Mark303 - YYYY-MM-DD.zip` in `Documents/Mark303/ZIP/`, with all selected Markdown files directly inside one dated folder when extracted. The Python package and import name are `mark303`.
 
 From the repository root, install with:
 
