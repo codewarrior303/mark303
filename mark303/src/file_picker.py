@@ -104,7 +104,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         options: list[tuple[str | None, str, int]] = [(None, "All files", sum(counts.values()))]
         options.extend((name, name, counts[name]) for name in groups)
         sidebar_width = group_window.render_info.window_width if group_window and group_window.render_info else 24
-        for group, label, count in options:
+        for option_index, (group, label, count) in enumerate(options):
             active = group == selected_group[0]
             handler = _group_click(group)
             icon = "▣" if group is None else _group_icon(group)
@@ -122,6 +122,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             entries.append((count_style, f"{' ' * gap}{count_text}", handler))
             entries.append((category_style, f"{' ' * max(right_inset, sidebar_width - row_width)}\n", handler))
             entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
+            if option_index < len(options) - 1:
+                entries.append(("class:sidebar", "\n"))
         return FormattedText(entries)
 
     def _group_click(group: str | None):
@@ -351,18 +353,19 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     group_window = Window(groups_control, wrap_lines=False, style="class:sidebar")
     group_frame = Frame(group_window, title=" FILE TYPES ", width=Dimension(weight=1, min=20))
     file_window = Window(files_control, wrap_lines=False, style="")
-    files_frame = Frame(file_window, title=" FILES   ·   ⌕ SEARCH FILES ", width=Dimension(weight=4, min=32))
+    files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=4, min=32))
     details_window = Window(details_control, wrap_lines=False)
     details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
     header = Window(
         FormattedTextControl(
             [
+                ("class:header", "\n"),
                 ("class:brand.logo", "  ⟦M303⟧  "),
                 ("class:brand", "ＭＡＲＫ３０３"),
                 ("class:brand", "\n"),
             ]
         ),
-        height=2,
+        height=3,
         style="class:header",
     )
     def render_footer() -> FormattedText:
@@ -434,7 +437,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     body = HSplit(
         [
             header,
-            Frame(search, style="class:search.frame", height=3),
+            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
             VSplit(
                 [
                     ConditionalContainer(group_frame, Condition(lambda: terminal_columns() >= 76 and terminal_rows() >= 16)),

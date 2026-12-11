@@ -46,12 +46,10 @@ if exist "%INSTALL_DIR%" rmdir "%INSTALL_DIR%" >nul 2>&1
 if exist "%OLD_INSTALL_DIR%\mdinit.cmd" del "%OLD_INSTALL_DIR%\mdinit.cmd"
 if exist "%OLD_INSTALL_DIR%" rmdir "%OLD_INSTALL_DIR%" >nul 2>&1
 echo   ◆ 03  Clean Mark303 shell configuration
-echo   ✓ Uninstalling Mark303 and dependencies.
+echo   ✓  Uninstalling Mark303 and dependencies
 echo.
 echo   +------------------------------------------------+
 echo   ^|               MARK303 UNINSTALLED              ^|
 echo   ^|         App and command setup removed.          ^|
 echo   +------------------------------------------------+
-echo   Open a new Command Prompt to finish refreshing commands.
-echo.
 endlocal
