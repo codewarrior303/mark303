@@ -3,6 +3,9 @@ from __future__ import annotations
 import csv
 import io
 import json
+import shutil
+import subprocess
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -92,6 +95,54 @@ def _html_to_markdown(source: str) -> str:
     return markdownify(source, heading_style="ATX").strip()
 
 
+def _ocr_image_bytes(image_bytes: bytes) -> str:
+    """Run Tesseract OCR on raw image bytes if tesseract is installed."""
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        return ""
+    try:
+        proc = subprocess.run(
+            [tesseract, "stdin", "stdout", "--psm", "6"],
+            input=image_bytes,
+            capture_output=True,
+            timeout=30,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.decode("utf-8", errors="replace").strip()
+    except Exception:
+        return ""
+    return ""
+
+
+def _ocr_zip_media(content: bytes, media_prefix: str) -> str:
+    """Extract embedded images from an OOXML zip archive and run OCR on them."""
+    image_exts = {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"}
+    texts: list[str] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            for name in sorted(zf.namelist()):
+                if name.startswith(media_prefix) and Path(name).suffix.lower() in image_exts:
+                    ocr_text = _ocr_image_bytes(zf.read(name))
+                    if ocr_text:
+                        texts.append(ocr_text)
+    except Exception:
+        return ""
+    return "\n\n".join(texts)
+
+
+def _ocr_page_image(page: Any) -> str:
+    """Run Tesseract OCR on a rendered pdfplumber page if tesseract is installed."""
+    if not shutil.which("tesseract"):
+        return ""
+    try:
+        pil_image = page.to_image(resolution=200).original
+        buf = io.BytesIO()
+        pil_image.save(buf, format="PNG")
+        return _ocr_image_bytes(buf.getvalue())
+    except Exception:
+        return ""
+
+
 def _pdf_to_markdown(content: bytes) -> str:
     try:
         import pdfplumber
@@ -102,6 +153,10 @@ def _pdf_to_markdown(content: bytes) -> str:
         pages = []
         for index, page in enumerate(pdf.pages, start=1):
             text = (page.extract_text() or "").strip()
+            if not text or (page.images and len(text) < 40):
+                ocr_text = _ocr_page_image(page)
+                if ocr_text:
+                    text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
             if text:
                 pages.append(f"## Page {index}\n\n{text}")
     return "\n\n".join(pages)
@@ -113,7 +168,11 @@ def _docx_to_markdown(content: bytes) -> str:
     except ImportError as exc:
         raise RuntimeError("Word support requires Mammoth.") from exc
     result = mammoth.convert_to_html(io.BytesIO(content))
-    return _html_to_markdown(result.value)
+    text = _html_to_markdown(result.value)
+    ocr_text = _ocr_zip_media(content, "word/media/")
+    if ocr_text:
+        return f"{text}\n\n## Image Text (OCR)\n\n{ocr_text}".strip()
+    return text
 
 
 def _pptx_to_markdown(content: bytes) -> str:
@@ -134,7 +193,11 @@ def _pptx_to_markdown(content: bytes) -> str:
                 if rows:
                     blocks.append(_markdown_table(rows[0], rows[1:]))
         slides.append("\n\n".join(blocks))
-    return "\n\n".join(slides)
+    text = "\n\n".join(slides)
+    ocr_text = _ocr_zip_media(content, "ppt/media/")
+    if ocr_text:
+        return f"{text}\n\n## Image Text (OCR)\n\n{ocr_text}".strip()
+    return text
 
 
 def _excel_to_markdown(content: bytes, suffix: str) -> str:
@@ -149,4 +212,9 @@ def _excel_to_markdown(content: bytes, suffix: str) -> str:
     for name, frame in sheets.items():
         rows = frame.fillna("").values.tolist()
         sections.append(f"## {name}\n\n" + _markdown_table(list(frame.columns), rows))
-    return "\n\n".join(sections)
+    text = "\n\n".join(sections)
+    if suffix == ".xlsx":
+        ocr_text = _ocr_zip_media(content, "xl/media/")
+        if ocr_text:
+            return f"{text}\n\n## Image Text (OCR)\n\n{ocr_text}".strip()
+    return text

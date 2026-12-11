@@ -423,7 +423,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             ("class:footer.key", "  TYPE "), ("class:footer", "filename search   "),
             ("class:footer.key", "F2/F3 "), ("class:footer", "file type   "),
             ("class:footer.key", "↑ ↓ "), ("class:footer", "select   "),
-            ("class:footer.key", "CTRL+CLICK / CTRL+↓ "), ("class:footer", "multi-select   "),
+            ("class:footer.key", "CTRL+CLICK / CTRL+↑↓ "), ("class:footer", "multi-select   "),
             ("class:footer.key", "ENTER "), ("class:footer", "convert · multiple → ZIP   "),
             ("class:footer.key", "ESC "), ("class:footer", "quit  "),
         ]
@@ -431,7 +431,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             ("class:footer.key", "TYPE "), ("class:footer", "search  "),
             ("class:footer.key", "F2/3 "), ("class:footer", "type  "),
             ("class:footer.key", "↑↓ "), ("class:footer", "move  "),
-            ("class:footer.key", "^↓ "), ("class:footer", "multi  "),
+            ("class:footer.key", "^↑↓ "), ("class:footer", "multi  "),
             ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
             ("class:footer.key", "ESC "), ("class:footer", "quit"),
         ]
@@ -462,7 +462,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             return FormattedText([
                 ("class:footer.key", "F2/3 "), ("class:footer", "type  "),
                 ("class:footer.key", "↑↓ "), ("class:footer", "move  "),
-                ("class:footer.key", "^↓ "), ("class:footer", "multi  "),
+                ("class:footer.key", "^↑↓ "), ("class:footer", "multi  "),
                 ("class:footer.key", "↵ "), ("class:footer", "open  "),
                 ("class:footer.key", "ESC "), ("class:footer", "quit"),
             ])
