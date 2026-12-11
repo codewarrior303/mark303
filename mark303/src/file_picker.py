@@ -103,7 +103,11 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         entries: list[tuple[str, str]] = []
         options: list[tuple[str | None, str, int]] = [(None, "All files", sum(counts.values()))]
         options.extend((name, name, counts[name]) for name in groups)
-        sidebar_width = group_window.render_info.window_width if group_window and group_window.render_info else 24
+        sidebar_width = (
+            group_window.render_info.window_width
+            if group_window and group_window.render_info
+            else max(24, terminal_columns() // 7 - 2)
+        )
         for option_index, (group, label, count) in enumerate(options):
             active = group == selected_group[0]
             handler = _group_click(group)
@@ -225,8 +229,17 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         for offset, path in enumerate(visible):
             index = start + offset
             relative = str(path.relative_to(root))
-            is_selected = index == selected[0] or path in selected_files
-            style = "class:file.selected" if is_selected else "class:file"
+            is_multi = path in selected_files
+            is_cursor = index == selected[0]
+            if is_multi:
+                style = "class:file.selected"
+                path_style = "class:path.selected"
+            elif is_cursor:
+                style = "class:file.cursor"
+                path_style = "class:path.cursor"
+            else:
+                style = "class:file"
+                path_style = "class:path"
             icon = _file_icon(path.suffix.lower())
             marker = "  ▸ " if index == selected[0] else "    "
             checkbox = "▣" if path in selected_files else "□"
@@ -235,9 +248,13 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             indent = " " * item_indent
             name_line = f"{marker}{checkbox} {icon}    {path.name}"
             path_line = f"{indent}{relative}"
+            if window_width > 6 and get_cwidth(name_line) > window_width - 2:
+                name_line = name_line[: max(1, window_width - 3)] + "…"
+            if window_width > 6 and get_cwidth(path_line) > window_width - 2:
+                path_line = path_line[: max(1, window_width - 3)] + "…"
             lines.append((style, f"{' ' * window_width}\n", click))
             lines.append((style, f"{name_line}{' ' * max(0, window_width - get_cwidth(name_line))}\n", click))
-            path_style = "class:path.selected" if is_selected else "class:path"
+            lines.append((style, f"{' ' * window_width}\n", click))
             lines.append((path_style, f"{path_line}{' ' * max(0, window_width - get_cwidth(path_line))}\n", click))
             lines.append((path_style, f"{' ' * window_width}\n", click))
             if not compact_rows and offset < len(visible) - 1:
@@ -366,10 +383,12 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "category.divider": "#51472b bg:#101510",
             "count": "#778277 bg:#101510",
             "count.active": "bold #d2bd7b bg:#282619",
-            "file": "bg:#111510 #e5e4d9",
+            "file": "bold bg:#111510 #f2efe4",
+            "file.cursor": "bold bg:#34452f #fff6dc",
             "file.selected": "bold #e4c477 bg:#282619",
             "file.divider": "#6c5a2c bg:#111510",
             "path": "bg:#111510 #849184",
+            "path.cursor": "bg:#34452f #c5d1b1",
             "path.selected": "#d2bd7b bg:#282619",
             "empty": "#929c8c",
             "detail.label": "bold #b7a975",
@@ -393,15 +412,21 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         logo = "⟦M303⟧  "
         brand = "ＭＡＲＫ３０３"
         total_w = get_cwidth(logo) + get_cwidth(brand)
-        if group_window and group_window.render_info:
-            box_w = group_window.render_info.window_width + 2
+        cols = terminal_columns()
+        rows = terminal_rows()
+        show_groups = cols >= 76 and rows >= 16
+        if show_groups:
+            if group_window and group_window.render_info:
+                box_w = group_window.render_info.window_width + 2
+            else:
+                show_details = cols >= 112 and rows >= 22
+                total_weight = 1 + 4 + (2 if show_details else 0)
+                box_w = max(22, cols // total_weight)
+            pad = max(2, (box_w - total_w) // 2)
         else:
-            cols = terminal_columns()
-            rows = terminal_rows()
-            show_details = cols >= 112 and rows >= 22
-            total_weight = 1 + 4 + (2 if show_details else 0)
-            box_w = max(22, cols // total_weight)
-        pad = max(2, (box_w - total_w) // 2)
+            pad = max(1, (cols - total_w) // 2)
+        if rows < 14:
+            return FormattedText([("class:header", " " * pad), ("class:brand.logo", logo), ("class:brand", brand)])
         return FormattedText(
             [
                 ("class:header", "\n"),
@@ -414,7 +439,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
 
     header = Window(
         FormattedTextControl(render_header),
-        height=3,
+        height=lambda: 1 if terminal_rows() < 14 else 3,
         style="class:header",
     )
     def render_footer() -> FormattedText:
@@ -494,7 +519,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                             Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
                             files_frame,
                         ],
-                        width=Dimension(weight=4, min=32),
+                        width=Dimension(weight=4, min=20),
                     ),
                     ConditionalContainer(details_frame, Condition(lambda: terminal_columns() >= 112 and terminal_rows() >= 22)),
                 ],
