@@ -39,7 +39,7 @@ def main() -> int:
         if isinstance(selected, list):
             try:
                 archive = _run_with_spinner(
-                    f"Converting {len(selected)} files…",
+                    f"Converting {len(selected)} files to Markdown",
                     lambda: _convert_many(selected),
                 )
             except Exception as exc:
@@ -49,7 +49,7 @@ def main() -> int:
             return 0
         try:
             output = _run_with_spinner(
-                f"Converting {selected.name}…",
+                f"Converting {selected.name} to Markdown",
                 lambda: _convert_one(selected),
             )
         except Exception as exc:
@@ -78,7 +78,17 @@ def main() -> int:
 
 def _print_saved(message: str) -> None:
     if sys.stdout.isatty():
-        print(f"\033[1;33m✓ {message}\033[0m")
+        gold = "\033[38;2;228;196;119m"
+        gold_bold = "\033[1;38;2;240;207;120m"
+        reset = "\033[0m"
+        line = f"  ✓ {message}"
+        rule = f"  {gold}" + ("━" * max(45, len(line))) + f"{reset}"
+        print(
+            f"\n  {gold_bold}⟦M303⟧{reset}  \033[1mＭ Ａ Ｒ Ｋ ３ ０ ３{reset}\n"
+            f"{rule}\n"
+            f"  {gold_bold}✓ {message}{reset}\n"
+            f"{rule}\n"
+        )
     else:
         print(message)
 
@@ -101,18 +111,21 @@ def _run_with_spinner(label: str, fn):
     thread.start()
     frames = itertools.cycle("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
     is_tty = sys.stdout.isatty()
-    rule = "\033[33m" + ("─" * 44) + "\033[0m"
+    gold = "\033[38;2;228;196;119m"
+    gold_bold = "\033[1;38;2;240;207;120m"
+    reset = "\033[0m"
+    rule = f"{gold}" + ("─" * 44) + f"{reset}"
     if is_tty:
         sys.stdout.write(
-            f"\n  \033[1;33m⟦M303⟧\033[0m  \033[1mＭ Ａ Ｒ Ｋ ３ ０ ３\033[0m\n"
+            f"\n  {gold_bold}⟦M303⟧{reset}  \033[1mＭ Ａ Ｒ Ｋ ３ ０ ３{reset}\n"
             f"{rule}\n"
-            f"  \033[33m⠋\033[0m  {label}\n"
+            f"  {gold_bold}⠋  {label}{reset}\n"
             f"{rule}\033[1A\r"
         )
         sys.stdout.flush()
     while not done.is_set():
         if is_tty:
-            sys.stdout.write(f"\r  \033[33m{next(frames)}\033[0m  {label}\033[K")
+            sys.stdout.write(f"\r  {gold_bold}{next(frames)}  {label}{reset}\033[K")
             sys.stdout.flush()
         done.wait(0.08)
     if is_tty:
