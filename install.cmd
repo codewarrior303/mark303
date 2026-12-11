@@ -7,17 +7,23 @@ set "UV_EXE="
 set "UV_TOOL_BIN_DIR=%USERPROFILE%\.local\bin"
 
 echo.
-echo   [1/5] Preparing the Python runtime...
+echo   +------------------------------------------------+
+echo   ^|  [[M303]]  MARK303                            ^|
+echo   ^|          DOCUMENT CONVERSION                 ^|
+echo   +------------------------------------------------+
+echo.
+echo   [1/5]  Preparing the Python runtime
 
 rem Preserve an existing CMD AutoRun configuration. Reinstall is safe when our loader is already registered.
 set "AUTORUN_CHECK=%TEMP%\mark303-autorun-%RANDOM%.txt"
 reg query "%REG_KEY%" /v AutoRun > "%AUTORUN_CHECK%" 2>nul
 if not errorlevel 1 (
-    findstr /i /c:"mdinit.cmd" "%AUTORUN_CHECK%" >nul
+    findstr /i /c:"m303init.cmd" "%AUTORUN_CHECK%" >nul
+    if errorlevel 1 findstr /i /c:"mdinit.cmd" "%AUTORUN_CHECK%" >nul
     if errorlevel 1 (
         del "%AUTORUN_CHECK%" >nul 2>&1
         echo An existing CMD AutoRun setting was found. It was left unchanged.
-        echo Add the Mark303 command loader to that setting before installing this alias.
+        echo Add the Mark303 command loader to that setting before installing m303.
         goto :fail
     )
 )
@@ -60,7 +66,7 @@ set "UV_EXE=%UV_INSTALL_DIR%\uv.exe"
 
 :have_uv
 if not exist "%UV_TOOL_BIN_DIR%" mkdir "%UV_TOOL_BIN_DIR%"
-echo   [2/5] Resolving and downloading Mark303...
+echo   [2/5]  Resolving and downloading Mark303
 mkdir "%WORK_DIR%\source" 2>nul
 set "SOURCE_ARCHIVE=%WORK_DIR%\source.zip"
 curl.exe --fail --location --silent --show-error "https://github.com/codewarrior303/mark303/archive/refs/heads/main.zip" --output "%SOURCE_ARCHIVE%"
@@ -77,16 +83,16 @@ if not defined PROJECT_DIR (
     goto :fail
 )
 
-echo   [3/5] Installing Mark303 and dependencies...
+echo   [3/5]  Installing the app and dependencies
 "%UV_EXE%" tool install --upgrade --from "%PROJECT_DIR%" mark303 > "%WORK_DIR%\install.log" 2>&1
 if errorlevel 1 (
     type "%WORK_DIR%\install.log"
     goto :fail
 )
 
-set "MARK303_EXE=%UV_TOOL_BIN_DIR%\mark303.exe"
+set "MARK303_EXE=%UV_TOOL_BIN_DIR%\m303.exe"
 if not exist "%MARK303_EXE%" (
-    echo mark303.exe was not installed at "%MARK303_EXE%".
+    echo m303.exe was not installed at "%MARK303_EXE%".
     goto :fail
 )
 
@@ -96,9 +102,10 @@ if exist "%LOCALAPPDATA%\MarkItDown\mdinit.cmd" del "%LOCALAPPDATA%\MarkItDown\m
 if exist "%LOCALAPPDATA%\MarkItDown" rmdir "%LOCALAPPDATA%\MarkItDown" >nul 2>&1
 
 set "INSTALL_DIR=%LOCALAPPDATA%\Mark303"
-echo   [4/5] Setting up md, Md, and MD commands...
+echo   [4/5]  Setting up the m303 command
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
-set "INIT_FILE=%INSTALL_DIR%\mdinit.cmd"
+if exist "%INSTALL_DIR%\mdinit.cmd" del "%INSTALL_DIR%\mdinit.cmd"
+set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
 > "%INIT_FILE%" echo @echo off
 set "INIT_SHORT="
 for %%I in ("%INIT_FILE%") do set "INIT_SHORT=%%~sI"
@@ -108,25 +115,33 @@ if not errorlevel 1 (
     goto :fail
 )
 
->> "%INIT_FILE%" echo doskey md="%MARK303_EXE%" $*
->> "%INIT_FILE%" echo doskey Md="%MARK303_EXE%" $*
->> "%INIT_FILE%" echo doskey MD="%MARK303_EXE%" $*
+>> "%INIT_FILE%" echo doskey m303="%MARK303_EXE%" $*
 reg add "%REG_KEY%" /v AutoRun /t REG_SZ /d "call %INIT_SHORT%" /f >nul
 if errorlevel 1 goto :fail
 
 call "%INIT_FILE%"
-echo   [5/5] Preparing Documents\Mark303 output folder...
+echo   [5/5]  Preparing Documents\Mark303 output folders
 set "OUTPUT_DIR=%USERPROFILE%\Documents\Mark303"
-if not exist "%OUTPUT_DIR%" mkdir "%OUTPUT_DIR%"
-if errorlevel 1 goto :fail
+if not exist "%OUTPUT_DIR%" (
+    mkdir "%OUTPUT_DIR%"
+    if errorlevel 1 goto :fail
+)
+for %%D in (PDF Word Excel PowerPoint HTML CSV JSON XML ZIP) do (
+    if not exist "%OUTPUT_DIR%\%%D" (
+        mkdir "%OUTPUT_DIR%\%%D"
+        if errorlevel 1 goto :fail
+    )
+)
+if not exist "%OUTPUT_DIR%\Plain text" (
+    mkdir "%OUTPUT_DIR%\Plain text"
+    if errorlevel 1 goto :fail
+)
 echo.
 echo   +------------------------------------------------+
-echo   ^|  MARK303 INSTALLED SUCCESSFULLY                ^|
-echo   ^|  Your document converter is ready to use.      ^|
+echo   ^|  [OK] MARK303 IS READY                         ^|
+echo   ^|       Your documents are ready to convert.      ^|
 echo   +------------------------------------------------+
-echo   Open a new Command Prompt, then type md to begin.
-echo   MD and Md work too.
-echo   Use mkdir when you want to create a folder.
+echo   Open a new Command Prompt and run m303 to start.
 echo.
 rmdir /s /q "%WORK_DIR%" >nul 2>&1
 endlocal

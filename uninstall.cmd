@@ -4,15 +4,22 @@ setlocal
 set "REG_KEY=HKCU\Software\Microsoft\Command Processor"
 set "INSTALL_DIR=%LOCALAPPDATA%\Mark303"
 set "OLD_INSTALL_DIR=%LOCALAPPDATA%\MarkItDown"
-set "INIT_FILE=%INSTALL_DIR%\mdinit.cmd"
+set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
+set "OLD_INIT_FILE=%INSTALL_DIR%\mdinit.cmd"
 set "AUTORUN_CHECK=%TEMP%\mark303-autorun-%RANDOM%.txt"
 
 echo.
-echo   [1/3] Removing the Mark303 CLI...
+echo   +------------------------------------------------+
+echo   ^|  [[M303]]  MARK303                            ^|
+echo   ^|          CLEAN UNINSTALL                     ^|
+echo   +------------------------------------------------+
+echo.
+echo   [1/3]  Removing the Mark303 app...
 
 reg query "%REG_KEY%" /v AutoRun > "%AUTORUN_CHECK%" 2>nul
 if not errorlevel 1 (
-    findstr /i /c:"mdinit.cmd" "%AUTORUN_CHECK%" >nul
+    findstr /i /c:"m303init.cmd" "%AUTORUN_CHECK%" >nul
+    if errorlevel 1 findstr /i /c:"mdinit.cmd" "%AUTORUN_CHECK%" >nul
     if not errorlevel 1 reg delete "%REG_KEY%" /v AutoRun /f >nul
 )
 del "%AUTORUN_CHECK%" >nul 2>&1
@@ -28,17 +35,22 @@ if exist "%LOCALAPPDATA%\Programs\uv\uv.exe" (
 )
 :uv_done
 
-echo   [2/3] Clearing Command Prompt shortcuts...
+echo   [2/3]  Clearing Command Prompt shortcuts...
+doskey m303=
+doskey md=
+doskey Md=
+doskey MD=
 if exist "%INIT_FILE%" del "%INIT_FILE%"
+if exist "%OLD_INIT_FILE%" del "%OLD_INIT_FILE%"
 if exist "%INSTALL_DIR%" rmdir "%INSTALL_DIR%" >nul 2>&1
 if exist "%OLD_INSTALL_DIR%\mdinit.cmd" del "%OLD_INSTALL_DIR%\mdinit.cmd"
 if exist "%OLD_INSTALL_DIR%" rmdir "%OLD_INSTALL_DIR%" >nul 2>&1
-echo   [3/3] Finishing cleanup...
+echo   [3/3]  Finishing cleanup...
 echo.
 echo   +------------------------------------------------+
-echo   ^|  Mark303 has been uninstalled successfully.     ^|
-echo   ^|  CLI and Command Prompt shortcuts were removed. ^|
+echo   ^|  [OK] MARK303 UNINSTALL COMPLETE               ^|
+echo   ^|       App and command setup removed.            ^|
 echo   +------------------------------------------------+
-echo   Open a new Command Prompt to refresh its commands.
+echo   Open a new Command Prompt to finish refreshing commands.
 echo.
 endlocal

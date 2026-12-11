@@ -12,7 +12,7 @@ from .file_picker import EXTENSION_GROUP, choose_file
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="Mark303", description="Convert supported files into Markdown.")
+    parser = argparse.ArgumentParser(prog="m303", description="Convert supported files into Markdown.")
     parser.add_argument("source", nargs="?", help="Input file path")
     parser.add_argument("-o", "--output", type=Path, help="Custom Markdown output path")
     parser.add_argument("--version", action="version", version=f"Mark303 {__version__}")

@@ -1,6 +1,30 @@
 #!/bin/sh
 set -eu
 
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != "dumb" ]; then
+    esc=$(printf '\033')
+    accent="${esc}[38;5;110m"
+    muted="${esc}[38;5;245m"
+    success="${esc}[38;5;114m"
+    reset="${esc}[0m"
+else
+    accent=''
+    muted=''
+    success=''
+    reset=''
+fi
+
+show_brand() {
+    printf '\n%s  ┌──────────────────────────────────────────────┐%s\n' "$accent" "$reset"
+    printf '%s  │  ⟦M303⟧  Mark303                             │%s\n' "$accent" "$reset"
+    printf '%s  │          DOCUMENT CONVERSION                │%s\n' "$muted" "$reset"
+    printf '%s  └──────────────────────────────────────────────┘%s\n\n' "$accent" "$reset"
+}
+
+show_step() {
+    printf '%s  %s%s\n' "$muted" "$1" "$reset"
+}
+
 run_with_spinner() {
     spinner_label=$1
     shift
@@ -54,6 +78,7 @@ run_with_spinner() {
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
+    show_brand
     uv_bin=
     if command -v uv >/dev/null 2>&1; then
         uv_bin=$(command -v uv)
@@ -76,14 +101,14 @@ if [ "${1:-}" = "--uninstall" ]; then
         done
     fi
 
-    printf '\033[38;5;179m  [1/2] Clearing command shortcuts...\033[0m\n'
-    for alias in md Md MD; do
+    show_step '[1/2]  Removing Mark303 and its command shortcuts'
+    for alias in m303 md Md MD; do
         if [ -L "$tool_bin/$alias" ] && { [ "$(readlink "$tool_bin/$alias")" = "mark303" ] || [ "$(readlink "$tool_bin/$alias")" = "markitdown" ]; }; then
             rm -f "$tool_bin/$alias"
         fi
     done
 
-    printf '\033[38;5;179m  [2/2] Cleaning shell startup settings...\033[0m\n'
+    show_step '[2/2]  Cleaning Mark303 shell setup'
     for profile_file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME/.zshrc" "$HOME/.config/fish/config.fish"; do
         [ -f "$profile_file" ] || continue
         sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d; /# >>> Mark303 CLI aliases >>>/,/# <<< Mark303 CLI aliases <<</d' "$profile_file" > "$profile_file.tmp"
@@ -91,15 +116,16 @@ if [ "${1:-}" = "--uninstall" ]; then
         rm -f "$profile_file.tmp"
     done
 
-    printf '\n\033[38;5;114m  ┌──────────────────────────────────────────────┐\033[0m\n'
-    printf '\033[38;5;114m  │  ✓  Mark303 has been uninstalled             │\033[0m\n'
-    printf '\033[38;5;114m  │     CLI, shortcuts, and shell setup removed.  │\033[0m\n'
-    printf '\033[38;5;114m  └──────────────────────────────────────────────┘\033[0m\n'
-    printf '     Restart your terminal to refresh its commands.\n\n'
+    printf '\n%s  ┌──────────────────────────────────────────────┐%s\n' "$success" "$reset"
+    printf '%s  │  ✓  MARK303 UNINSTALL COMPLETE               │%s\n' "$success" "$reset"
+    printf '%s  │     App and Mark303 shell setup removed.      │%s\n' "$success" "$reset"
+    printf '%s  └──────────────────────────────────────────────┘%s\n' "$success" "$reset"
+    printf '     Restart your terminal to finish refreshing commands.\n\n'
     exit 0
 fi
 
-printf '  [1/5] Preparing the Python runtime...\n'
+show_brand
+show_step '[1/5]  Preparing the Python runtime'
 if command -v uv >/dev/null 2>&1; then
     uv_bin=$(command -v uv)
 else
@@ -113,56 +139,31 @@ else
     uv_bin="$uv_install_dir/uv"
 fi
 
-printf '  [2/5] Resolving and downloading Mark303...\n'
-printf '  [3/5] Installing Mark303 and dependencies...\n'
-run_with_spinner "Installing Mark303 and dependencies" "$uv_bin" tool install --upgrade --from 'git+https://github.com/codewarrior303/mark303.git#subdirectory=mark303' mark303
+show_step '[2/5]  Resolving and downloading Mark303'
+show_step '[3/5]  Installing the app and dependencies'
+run_with_spinner 'Installing Mark303' "$uv_bin" tool install --upgrade --from 'git+https://github.com/codewarrior303/mark303.git#subdirectory=mark303' mark303
 "$uv_bin" tool uninstall markitdown >/dev/null 2>&1 || true
-printf '  [4/5] Setting up md, Md, and MD commands...\n'
+show_step '[4/5]  Setting up the m303 command'
 "$uv_bin" tool update-shell >/dev/null 2>&1
 
 tool_bin=$("$uv_bin" tool dir --bin)
-if [ ! -x "$tool_bin/mark303" ]; then
-    echo "Mark303 command executable was not installed at $tool_bin/mark303" >&2
+if [ ! -x "$tool_bin/m303" ]; then
+    echo "Mark303 command executable was not installed at $tool_bin/m303" >&2
     exit 1
-fi
-
-case_probe=".mark303-case-probe-$$"
-upper_probe=$(printf '%s' "$case_probe" | tr '[:lower:]' '[:upper:]')
-: > "$tool_bin/$case_probe"
-case_insensitive=false
-if [ -e "$tool_bin/$upper_probe" ]; then
-    case_insensitive=true
-fi
-rm -f "$tool_bin/$case_probe"
-
-if [ "$case_insensitive" = true ]; then
-    ln -sfn mark303 "$tool_bin/md"
-else
-    for alias in md Md MD; do
-        ln -sfn mark303 "$tool_bin/$alias"
-    done
 fi
 
 write_posix_aliases() {
     profile_file=$1
     mkdir -p "$(dirname "$profile_file")"
     if [ -f "$profile_file" ]; then
-        sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d' "$profile_file" > "$profile_file.tmp"
+        sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d; /# >>> Mark303 CLI aliases >>>/,/# <<< Mark303 CLI aliases <<</d' "$profile_file" > "$profile_file.tmp"
         cat "$profile_file.tmp" > "$profile_file"
         rm -f "$profile_file.tmp"
     fi
-    if [ -f "$profile_file" ] && grep -Fq '# >>> Mark303 CLI aliases >>>' "$profile_file"; then
-        return
-    fi
-
     cat >> "$profile_file" <<'EOF'
 # >>> Mark303 CLI aliases >>>
-for name in md Md MD; do
-    unalias "$name" 2>/dev/null || true
-done
-alias md='mark303'
-alias Md='mark303'
-alias MD='mark303'
+unalias m303 2>/dev/null || true
+alias m303='command m303'
 # <<< Mark303 CLI aliases <<<
 EOF
 }
@@ -186,31 +187,31 @@ case "$shell_name" in
         fish_config="$HOME/.config/fish/config.fish"
         mkdir -p "$(dirname "$fish_config")"
         if [ -f "$fish_config" ]; then
-            sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d' "$fish_config" > "$fish_config.tmp"
+            sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d; /# >>> Mark303 CLI aliases >>>/,/# <<< Mark303 CLI aliases <<</d' "$fish_config" > "$fish_config.tmp"
             cat "$fish_config.tmp" > "$fish_config"
             rm -f "$fish_config.tmp"
         fi
-        if [ ! -f "$fish_config" ] || ! grep -Fq '# >>> Mark303 CLI aliases >>>' "$fish_config"; then
-            cat >> "$fish_config" <<'EOF'
+        cat >> "$fish_config" <<'EOF'
 # >>> Mark303 CLI aliases >>>
-function md; command mark303 $argv; end
-function Md; command mark303 $argv; end
-function MD; command mark303 $argv; end
+function m303; command m303 $argv; end
 # <<< Mark303 CLI aliases <<<
 EOF
-        fi
         ;;
     *)
         write_posix_aliases "$HOME/.profile"
         ;;
 esac
 
-printf '  [5/5] Preparing Documents/Mark303 output folder...\n'
-mkdir -p "$HOME/Documents/Mark303"
+show_step '[5/5]  Preparing Documents/Mark303 output folders'
+output_dir="$HOME/Documents/Mark303"
+for folder in PDF Word Excel PowerPoint 'Plain text' HTML CSV JSON XML ZIP; do
+    mkdir -p "$output_dir/$folder"
+done
 
-printf '\n  +------------------------------------------------+\n'
-printf '  |  MARK303 INSTALLED SUCCESSFULLY                |\n'
-printf '  |  Your document converter is ready to use.      |\n'
-printf '  +------------------------------------------------+\n'
-printf '  Open a new terminal, then type md to begin.\n'
-printf '  MD and Md work too.\n\n'
+printf '\n%s  ┌──────────────────────────────────────────────┐%s\n' "$success" "$reset"
+printf '%s  │  ✓  MARK303 IS READY                         │%s\n' "$success" "$reset"
+printf '%s  │     Your documents are ready to convert.      │%s\n' "$success" "$reset"
+printf '%s  └──────────────────────────────────────────────┘%s\n' "$success" "$reset"
+printf '     Open a new terminal and run %sm303%s to start.\n\n' "$accent" "$reset"
+printf '     Already in this terminal? Run:\n'
+printf '       unalias m303 2>/dev/null; hash -r; export PATH="%s:$PATH"\n\n' "$tool_bin"

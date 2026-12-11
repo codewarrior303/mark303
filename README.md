@@ -1,56 +1,117 @@
-# ⟦M303⟧ Mark303
+<div align="center">
 
-Mark303 converts supported documents and text files into Markdown files. It builds on Microsoft's MarkItDown project; original licensing and third-party notices are retained in this repository.
+# ⟦M303⟧ M A R K 3 0 3
+
+### Convert documents into Markdown. Find files, select, and convert—all from your terminal.
+
+<p>
+  <a href="https://github.com/codewarrior303/mark303"><img src="https://img.shields.io/github/stars/codewarrior303/mark303?style=flat-square&label=GitHub%20stars&color=e4c477" alt="GitHub stars"></a>
+  <img src="https://img.shields.io/badge/version-v1.0.1-6f9e83?style=flat-square" alt="Mark303 version 1.0.1">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-7287a3?style=flat-square" alt="Available for Windows, macOS, and Linux">
+  <img src="https://img.shields.io/badge/install-from%20GitHub-c6a86a?style=flat-square" alt="Install from GitHub">
+</p>
+
+</div>
+
+Mark303 converts common document and text files into Markdown. Its terminal file picker searches your current folder and helps you convert one file or bundle multiple files together.
 
 ## Supported inputs
 
-- PDF (`.pdf`)
-- Word (`.docx`)
-- Excel (`.xlsx`, `.xls`)
-- PowerPoint (`.pptx`)
-- Plain text (`.txt`, `.text`, `.log`)
-- HTML (`.html`, `.htm`)
-- CSV (`.csv`)
-- JSON (`.json`)
-- XML (`.xml`)
+| File type | Extensions |
+| --- | --- |
+| PDF | `.pdf` |
+| Word | `.docx` |
+| Excel | `.xlsx`, `.xls` |
+| PowerPoint | `.pptx` |
+| Plain text | `.txt`, `.text`, `.log` |
+| HTML | `.html`, `.htm` |
+| CSV | `.csv` |
+| JSON | `.json` |
+| XML | `.xml` |
 
-Scanned PDFs are not OCR-processed.
+Scanned PDFs are not processed with OCR.
 
-## Install from GitHub without installing Python first
+## Install
 
-The installer uses `uv` to manage Python and install Mark303. Internet access is required.
+Python does not need to be installed first. Mark303's installer sets up the required Python runtime and dependencies. Internet access is required.
 
-**Windows Command Prompt:**
+### Windows Command Prompt
+
+Run this in **Command Prompt**:
 
 ```cmd
 curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/install.cmd --output "%TEMP%\mark303-install.cmd" && call "%TEMP%\mark303-install.cmd"
 ```
 
-**macOS / Linux (Bash, Zsh, or Fish):**
+### macOS or Linux
+
+Run this in a Bash or Zsh terminal:
 
 ```bash
 set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh
 ```
 
-After installation, open a new terminal and run `md`, `Md`, or `MD` to open the interactive file picker. It searches recursively by filename from the terminal's current folder, groups supported files by type in the order above, and skips hidden files, folders, and dependency folders. The installer creates `Documents/Mark303` if needed and reuses it if it already exists. A single conversion saves its `.md` under a type folder such as `Documents/Mark303/PDF`, preserving the source folder structure. Select multiple files with Ctrl+left-click or use the arrow keys with Ctrl+T, then press Enter to create a ZIP in `Documents/Mark303/ZIP`. Each ZIP contains one `Mark303` folder with type folders and selected Markdown files arranged in their original folder structure. Use F2/F3 to switch file groups or the arrow keys and mouse to select files. You can also run `md report.pdf` directly. Use `mkdir` to create folders.
+## Use Mark303
 
-If the account already has a custom Command Prompt `AutoRun` setting, the installer preserves it and stops instead of replacing it.
+Open a new terminal after installation, then run:
 
-Both install commands stop if GitHub cannot download the installer; a 404 means the installer files have not been published on `main` yet.
+```sh
+m303
+```
+
+The file picker searches from your current folder and skips hidden files and folders. Type part of a filename to filter the list.
+
+| Action | Control |
+| --- | --- |
+| Move through files | `↑` / `↓` |
+| Change file type | `F2` / `F3` |
+| Select or unselect a file | `Ctrl+T` or `Ctrl` + left-click |
+| Convert selected file(s) | `Enter` |
+| Close the picker | `Esc` |
+
+### Output folders
+
+During installation, Mark303 creates `Documents/Mark303` and all output folders inside it:
+
+```text
+Documents/Mark303/
+├── PDF/
+├── Word/
+├── Excel/
+├── PowerPoint/
+├── Plain text/
+├── HTML/
+├── CSV/
+├── JSON/
+├── XML/
+└── ZIP/
+```
+
+If Mark303 was installed before these folders were added, run the install command again. It reuses `Documents/Mark303` and creates any missing folders.
+
+### Where converted files go
+
+- **One file:** saved as Markdown in `Documents/Mark303/<File type>/`, keeping its folder path.
+- **Multiple files:** saved together in a ZIP under `Documents/Mark303/ZIP/`. The ZIP contains a `Mark303` folder with the converted Markdown files grouped by type.
+
+You can also convert a file directly:
+
+```sh
+m303 report.pdf
+```
 
 ## Uninstall
 
-**Windows Command Prompt:**
+### Windows Command Prompt
 
 ```cmd
 curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/uninstall.cmd --output "%TEMP%\mark303-uninstall.cmd" && call "%TEMP%\mark303-uninstall.cmd"
 ```
 
-**macOS / Linux (Bash, Zsh, or Fish):**
+### macOS or Linux
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh -s -- --uninstall
 ```
 
-The uninstall command removes Mark303 and its `md`, `Md`, and `MD` shell shortcuts. Restart the terminal afterward.
-
+Uninstall removes Mark303 and its `m303` command setup. Converted files in `Documents/Mark303` are kept. Restart the terminal to refresh its commands.
