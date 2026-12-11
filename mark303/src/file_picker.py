@@ -112,7 +112,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             title_width = get_cwidth(title)
             count_text = str(count)
             right_inset = 4
-            rule_width = max(4, min(sidebar_width - 8, 20))
+            rule_width = max(4, sidebar_width - 8)
             rule_indent = max(1, (sidebar_width - rule_width) // 2)
             category_style = "class:category.active" if active else "class:category"
             count_style = "class:count.active" if active else "class:count"
