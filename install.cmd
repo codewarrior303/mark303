@@ -9,7 +9,6 @@ set "UV_TOOL_BIN_DIR=%USERPROFILE%\.local\bin"
 echo.
 echo   +------------------------------------------------+
 echo   ^|  [[M303]]  MARK303                            ^|
-echo   ^|          DOCUMENT CONVERSION                 ^|
 echo   +------------------------------------------------+
 echo.
 echo   [01/04]  Prepare the Python runtime

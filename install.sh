@@ -16,7 +16,6 @@ fi
 
 show_brand() {
     printf '\n%s  ⟦M303⟧  M A R K 3 0 3%s\n' "$accent" "$reset"
-    printf '%s  DOCUMENT CONVERSION%s\n' "$muted" "$reset"
     printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$accent" "$reset"
 }
 
@@ -123,7 +122,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     printf '%s  ✓  MARK303 UNINSTALLED%s\n' "$success" "$reset"
     printf '%s     App and command setup removed.%s\n' "$muted" "$reset"
     printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
-    printf '     Restart the terminal to finish cleanup.\n\n'
+    printf '\n'
     exit 0
 fi
 
