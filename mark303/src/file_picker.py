@@ -111,15 +111,16 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             title = f"  {'›' if active else ' '} {icon}  {label}"
             title_width = get_cwidth(title)
             count_text = str(count)
-            rule_width = max(4, min(sidebar_width - 4, 24))
+            right_inset = 4
+            rule_width = max(4, min(sidebar_width - 8, 20))
             rule_indent = max(1, (sidebar_width - rule_width) // 2)
             category_style = "class:category.active" if active else "class:category"
             count_style = "class:count.active" if active else "class:count"
-            gap = max(1, sidebar_width - title_width - get_cwidth(count_text))
+            gap = max(1, sidebar_width - title_width - get_cwidth(count_text) - right_inset)
             row_width = title_width + gap + get_cwidth(count_text)
             entries.append((category_style, title, handler))
             entries.append((count_style, f"{' ' * gap}{count_text}", handler))
-            entries.append((category_style, f"{' ' * max(0, sidebar_width - row_width)}\n", handler))
+            entries.append((category_style, f"{' ' * max(right_inset, sidebar_width - row_width)}\n", handler))
             entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
         return FormattedText(entries)
 
