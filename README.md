@@ -17,19 +17,18 @@ Mark303 converts common document and text files into Markdown. Its terminal file
 
 ## Supported inputs
 
-| File type | Extensions | Notes |
-| --- | --- | --- |
-| PDF | `.pdf` | Text extraction + automatic OCR for scanned pages & images |
-| Word | `.docx` | Full formatting + OCR on embedded images |
-| Excel | `.xlsx`, `.xls` | Markdown tables + OCR on embedded images (`.xlsx`) |
-| PowerPoint | `.pptx` | Slide text, tables + OCR on embedded images |
-| Plain text | `.txt`, `.text`, `.log` | Direct text output |
-| HTML | `.html`, `.htm` | Clean Markdown conversion |
-| CSV | `.csv` | Markdown tables |
-| JSON | `.json` | Formatted JSON code block |
-| XML | `.xml` | Formatted XML code block |
+| File type | Extensions |
+| --- | --- | 
+| PDF | `.pdf` | 
+| Word | `.docx` | 
+| Excel | `.xlsx`, `.xls` | 
+| PowerPoint | `.pptx` | 
+| Plain text | `.txt`, `.text`, `.log` | 
+| HTML | `.html`, `.htm` | 
+| CSV | `.csv` | 
+| JSON | `.json` | 
+| XML | `.xml` | 
 
-> **OCR Support:** When `tesseract` is installed on your system, Mark303 automatically scans images and scanned PDF pages, deduplicating repeated text and filtering diagram noise for clean, token-efficient Markdown.
 
 ## Install
 
