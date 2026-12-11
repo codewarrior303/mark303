@@ -78,20 +78,7 @@ def main() -> int:
 
 def _print_saved(message: str) -> None:
     if sys.stdout.isatty():
-        gold = "\033[1;38;2;228;196;119m"
-        gold_bold = "\033[1;38;2;240;207;120m"
-        reset = "\033[0m"
-        line = f"  ✓ {message}"
-        width = max(45, len(line) + 2)
-        header_text = "⟦M303⟧  M A R K 3 0 3"
-        header_pad = max(2, (width - 23) // 2)
-        rule = f"  {gold}" + ("━" * width) + f"{reset}"
-        print(
-            f"\n  {' ' * header_pad}{gold_bold}⟦M303⟧{reset}  \033[1mM A R K 3 0 3{reset}\n"
-            f"{rule}\n"
-            f"  {gold_bold}✓ {message}{reset}\n"
-            f"{rule}\n"
-        )
+        print(f"\033[38;2;240;207;120m✓ {message}\033[0m")
     else:
         print(message)
 
@@ -114,29 +101,20 @@ def _run_with_spinner(label: str, fn):
     thread.start()
     frames = itertools.cycle("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
     is_tty = sys.stdout.isatty()
-    gold = "\033[1;38;2;228;196;119m"
-    gold_bold = "\033[1;38;2;240;207;120m"
+    gold = "\033[38;2;240;207;120m"
     reset = "\033[0m"
-    width = max(45, len(label) + 7)
-    header_pad = max(2, (width - 23) // 2)
-    rule = f"  {gold}" + ("━" * width) + f"{reset}"
     if is_tty:
-        sys.stdout.write(
-            f"\033[?25l\n  {' ' * header_pad}{gold_bold}⟦M303⟧{reset}  \033[1mM A R K 3 0 3{reset}\n"
-            f"{rule}\n"
-            f"  {gold_bold}⠋  {label}{reset}\n"
-            f"{rule}\033[1A\r"
-        )
+        sys.stdout.write("\033[?25l")
         sys.stdout.flush()
     try:
         while not done.is_set():
             if is_tty:
-                sys.stdout.write(f"\r  {gold_bold}{next(frames)}  {label}{reset}\033[K")
+                sys.stdout.write(f"\r{gold}{next(frames)}  {label}{reset}\033[K")
                 sys.stdout.flush()
             done.wait(0.08)
     finally:
         if is_tty:
-            sys.stdout.write("\033[1B\r\033[K\033[3A\033[J\033[?25h")
+            sys.stdout.write("\r\033[K\033[?25h")
             sys.stdout.flush()
     if error_box:
         raise error_box[0]
