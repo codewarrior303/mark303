@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import os
 import stat
+import textwrap
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -11,7 +12,7 @@ from prompt_toolkit import Application
 from prompt_toolkit.application.current import get_app
 from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.key_binding import KeyBindings
-from prompt_toolkit.layout import Layout, VSplit, WindowAlign
+from prompt_toolkit.layout import Layout, VSplit
 from prompt_toolkit.layout.containers import HSplit, Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.dimension import Dimension
@@ -50,6 +51,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     selected_files: set[Path] = set()
     selected_group: list[str | None] = [None]
     file_window: Window | None = None
+    group_window: Window | None = None
+    details_window: Window | None = None
     bindings = KeyBindings()
     app: Application[Path | list[Path] | None]
     groups = [name for name, _ in GROUPS]
@@ -87,13 +90,20 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         entries: list[tuple[str, str]] = []
         options: list[tuple[str | None, str, int]] = [(None, "All files", sum(counts.values()))]
         options.extend((name, name, counts[name]) for name in groups)
+        sidebar_width = group_window.render_info.window_width if group_window and group_window.render_info else 24
         for group, label, count in options:
             active = group == selected_group[0]
             handler = _group_click(group)
             icon = "▣" if group is None else _group_icon(group)
-            entries.append(("class:category.active" if active else "class:category", f"  {'›' if active else ' '}  {icon}  {label}\n", handler))
-            entries.append(("class:count.active" if active else "class:count", f"          {count:>4}\n", handler))
-            entries.append(("class:category.divider", "  ──────────────────\n"))
+            title = f"{'›' if active else ' '}  {icon}  {label}"
+            title_indent = max(1, (sidebar_width - len(title)) // 2)
+            count_text = str(count)
+            count_indent = max(1, (sidebar_width - len(count_text)) // 2)
+            rule_width = max(4, min(sidebar_width - 4, 24))
+            rule_indent = max(1, (sidebar_width - rule_width) // 2)
+            entries.append(("class:category.active" if active else "class:category", f"{' ' * title_indent}{title}\n", handler))
+            entries.append(("class:count.active" if active else "class:count", f"{' ' * count_indent}{count_text}\n", handler))
+            entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
         return FormattedText(entries)
 
     def _group_click(group: str | None):
@@ -163,7 +173,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         selected[0] = min(selected[0], len(matches) - 1)
         window_height = file_window.render_info.window_height if file_window and file_window.render_info else 30
         window_width = file_window.render_info.window_width if file_window and file_window.render_info else 48
-        page_size = max(5, min(100, window_height // 3 + 2))
+        page_size = max(4, min(100, window_height // 4 + 1))
         start = max(0, min(selected[0] - 2, len(matches) - page_size))
         visible = matches[start : start + page_size]
         lines: list[tuple[str, str]] = []
@@ -176,10 +186,12 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             marker = "  ▸ " if index == selected[0] else "    "
             checkbox = "☑" if path in selected_files else "□"
             click = _file_click(index)
-            lines.append((style, f"{marker}{checkbox} {icon}  {path.name}\n", click))
-            lines.append(("class:path.selected" if index == selected[0] else "class:path", f"        {relative}\n", click))
-            divider_width = max(8, min(window_width - 10, 48))
-            lines.append(("class:file.divider", f"        {'─' * divider_width}\n"))
+            item_indent = len(marker) + len(checkbox) + 1 + len(icon) + 4
+            indent = " " * item_indent
+            lines.append((style, f"{marker}{checkbox} {icon}    {path.name}\n", click))
+            lines.append(("class:path.selected" if index == selected[0] else "class:path", f"{indent}{relative}\n", click))
+            divider_width = max(8, min(window_width - item_indent - 2, 48))
+            lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n\n"))
         return FormattedText(lines)
 
     def render_details() -> FormattedText:
@@ -205,15 +217,19 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         relative = str(path.relative_to(root))
         category = EXTENSION_GROUP[path.suffix.lower()]
         output = markdown_output_path(path, category).relative_to(Path.home() / "Documents" / "Mark303")
+        detail_width = details_window.render_info.window_width if details_window and details_window.render_info else 34
+        wrap_width = max(16, detail_width - 6)
+        location_lines = textwrap.wrap(relative, width=wrap_width, break_long_words=True, break_on_hyphens=False) or [""]
+        output_lines = textwrap.wrap(output.as_posix(), width=wrap_width, break_long_words=True, break_on_hyphens=False) or [""]
         return FormattedText(
             [
                 ("class:detail.label", "\n  SELECTED FILE\n"),
                 ("class:detail.name", f"\n  {_file_icon(path.suffix.lower())}  {path.name}\n"),
                 ("class:detail.value", f"\n  {EXTENSION_GROUP[path.suffix.lower()]} · {size}\n"),
                 ("class:detail.label", "\n  LOCATION\n"),
-                ("class:detail.value", f"\n  {relative}\n"),
+                ("class:detail.value", "\n" + "\n".join(f"  {line}" for line in location_lines) + "\n"),
                 ("class:detail.label", "\n  OUTPUT\n"),
-                ("class:detail.output", f"\n  {output.as_posix()}\n"),
+                ("class:detail.output", "\n" + "\n".join(f"  {line}" for line in output_lines) + "\n"),
                 ("class:detail.value", "  Documents/Mark303\n"),
                 ("class:detail.note", "\n  Saved directly in its file type folder.\n"),
             ]
@@ -272,9 +288,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         {
             "": "bg:#090b10 #e7e1d5",
             "header": "bg:#131711",
-            "brand": "bold #f5f0e5 bg:#131711",
-            "brand.logo": "bold #e4c477 bg:#131711",
-            "search.title": "bold #e4c477 bg:#131711",
+            "brand": "bold #fff8e6 bg:#131711",
+            "brand.logo": "bold #f0cf78 bg:#131711",
             "search.frame": "bg:#111711",
             "search": "#f5f0e5 bg:#111711",
             "frame.border": "#334039",
@@ -301,25 +316,21 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "footer.key": "bold #e4c477 bg:#131711",
         }
     )
-    group_frame = Frame(Window(groups_control, wrap_lines=False, style="class:sidebar"), title=" FILE TYPES ", width=Dimension(preferred=24, min=20))
+    group_window = Window(groups_control, wrap_lines=False, style="class:sidebar")
+    group_frame = Frame(group_window, title=" FILE TYPES ", width=Dimension(preferred=28, min=24))
     file_window = Window(files_control, wrap_lines=False, style="")
     files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=3, min=30))
-    details_frame = Frame(Window(details_control, wrap_lines=True), title=" DETAILS ", width=Dimension(preferred=34, min=26))
+    details_window = Window(details_control, wrap_lines=False)
+    details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(preferred=36, min=28))
     header = Window(
         FormattedTextControl(
             [
                 ("class:brand.logo", "  ⟦M303⟧  "),
-                ("class:brand", "M A R K 3 0 3"),
+                ("class:brand", "ＭＡＲＫ３０３"),
             ]
         ),
         height=1,
         style="class:header",
-    )
-    search_title = Window(
-        FormattedTextControl("⌕  SEARCH FILES", focusable=False),
-        height=1,
-        align=WindowAlign.CENTER,
-        style="class:search.title",
     )
     footer = Window(
         FormattedTextControl(
@@ -338,7 +349,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     body = HSplit(
         [
             header,
-            HSplit([search_title, Frame(search, style="class:search.frame", height=3)], padding=0),
+            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
             VSplit([group_frame, files_frame, details_frame], padding=0, padding_char="│", padding_style="class:frame.border"),
             footer,
         ],

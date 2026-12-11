@@ -64,6 +64,7 @@ run_with_spinner() {
     done
 
     if wait "$spinner_pid"; then
+        printf '\r\033[K\n'
         rm -f "$spinner_log" "$spinner_status"
     else
         command_status=$?
@@ -124,7 +125,9 @@ if [ "${1:-}" = "--uninstall" ]; then
     status='MARK303 UNINSTALLED'
     indent=$(( (49 - ${#status}) / 2 ))
     printf '%s%*s%s%s\n' "$success" "$indent" '' "$status" "$reset"
-    printf '%s     App and command setup removed.%s\n' "$muted" "$reset"
+    status='App and command setup removed.'
+    indent=$(( (49 - ${#status}) / 2 ))
+    printf '%s%*s%s%s\n' "$muted" "$indent" '' "$status" "$reset"
     printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
     printf '\n'
     exit 0
@@ -218,5 +221,7 @@ printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━
 status='MARK303 IS READY'
 indent=$(( (49 - ${#status}) / 2 ))
 printf '%s%*s%s%s\n' "$success" "$indent" '' "$status" "$reset"
-printf '%s     Open a new terminal and run m303.%s\n' "$muted" "$reset"
+status='Open a new terminal and run m303.'
+indent=$(( (49 - ${#status}) / 2 ))
+printf '%s%*s%s%s\n' "$muted" "$indent" '' "$status" "$reset"
 printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$success" "$reset"

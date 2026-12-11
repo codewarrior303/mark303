@@ -50,7 +50,7 @@ echo   ✓ Uninstalling Mark303 and dependencies complete.
 echo.
 echo   +------------------------------------------------+
 echo   ^|               MARK303 UNINSTALLED              ^|
-echo   ^|       App and command setup removed.            ^|
+echo   ^|         App and command setup removed.          ^|
 echo   +------------------------------------------------+
 echo   Open a new Command Prompt to finish refreshing commands.
 echo.

@@ -138,7 +138,7 @@ echo   ✓ Installing Mark303 and dependencies complete.
 echo.
 echo   ================================================
 echo                 MARK303 IS READY
-echo     Open a new Command Prompt and run m303.
+echo      Open a new Command Prompt and run m303.
 echo   ================================================
 echo.
 rmdir /s /q "%WORK_DIR%" >nul 2>&1
