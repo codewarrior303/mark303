@@ -64,7 +64,7 @@ run_with_spinner() {
     done
 
     if wait "$spinner_pid"; then
-        printf '\r\033[K\n'
+        printf '\r\033[K'
         rm -f "$spinner_log" "$spinner_status"
     else
         command_status=$?

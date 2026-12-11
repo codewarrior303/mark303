@@ -18,6 +18,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.dimension import Dimension
 from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifier
 from prompt_toolkit.styles import Style
+from prompt_toolkit.utils import get_cwidth
 from prompt_toolkit.widgets import Frame, TextArea
 
 from .output_paths import markdown_output_path
@@ -35,6 +36,34 @@ GROUPS = (
     ("XML", {".xml"}),
 )
 EXTENSION_GROUP = {extension: name for name, extensions in GROUPS for extension in extensions}
+WORDMARK = {
+    "M": ("█   █", "██ ██", "█ █ █", "█   █", "█   █"),
+    "A": (" ███ ", "█   █", "█████", "█   █", "█   █"),
+    "R": ("████ ", "█   █", "████ ", "█ █  ", "█  ██"),
+    "K": ("█  █ ", "█ █  ", "██   ", "█ █  ", "█  █ "),
+    "3": ("████ ", "    █", " ███ ", "    █", "████ "),
+    "0": (" ███ ", "█   █", "█  ██", "█ █ █", " ███ "),
+}
+BRAND_PREFIX = "  ⟦M303⟧  "
+BRAND_LINES = tuple(
+    " ".join(WORDMARK[character][row] for character in "MARK303")
+    for row in range(5)
+)
+
+
+def _render_brand() -> FormattedText:
+    parts: list[tuple[str, str]] = [
+        ("class:brand.logo", BRAND_PREFIX),
+        ("class:brand.block", BRAND_LINES[0]),
+    ]
+    for line in BRAND_LINES[1:]:
+        parts.extend(
+            [
+                ("class:brand.logo", "\n" + " " * len(BRAND_PREFIX)),
+                ("class:brand.block", line),
+            ]
+        )
+    return FormattedText(parts)
 
 
 def choose_file(root: Path) -> Path | list[Path] | None:
@@ -87,7 +116,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         for path in files:
             if not query or query in path.name.casefold():
                 counts[EXTENSION_GROUP[path.suffix.lower()]] += 1
-        entries: list[tuple[str, str]] = []
+        entries: list[tuple[str, str]] = [("class:sidebar", "\n")]
         options: list[tuple[str | None, str, int]] = [(None, "All files", sum(counts.values()))]
         options.extend((name, name, counts[name]) for name in groups)
         sidebar_width = group_window.render_info.window_width if group_window and group_window.render_info else 24
@@ -176,7 +205,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         page_size = max(4, min(100, window_height // 4 + 1))
         start = max(0, min(selected[0] - 2, len(matches) - page_size))
         visible = matches[start : start + page_size]
-        lines: list[tuple[str, str]] = []
+        lines: list[tuple[str, str]] = [("class:file", "\n")]
         for offset, path in enumerate(visible):
             index = start + offset
             relative = str(path.relative_to(root))
@@ -188,10 +217,14 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             click = _file_click(index)
             item_indent = len(marker) + len(checkbox) + 1 + len(icon) + 4
             indent = " " * item_indent
-            lines.append((style, f"{marker}{checkbox} {icon}    {path.name}\n", click))
-            lines.append(("class:path.selected" if index == selected[0] else "class:path", f"{indent}{relative}\n", click))
-            divider_width = max(8, min(window_width - item_indent - 2, 48))
-            lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n\n"))
+            name_line = f"{marker}{checkbox} {icon}    {path.name}"
+            path_line = f"{indent}{relative}"
+            lines.append((style, f"{name_line}{' ' * max(0, window_width - get_cwidth(name_line))}\n", click))
+            path_style = "class:path.selected" if index == selected[0] else "class:path"
+            lines.append((path_style, f"{path_line}{' ' * max(0, window_width - get_cwidth(path_line))}\n", click))
+            divider_width = max(8, window_width - item_indent - 2)
+            row_gap = "\n" if offset < len(visible) - 1 else ""
+            lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n{row_gap}"))
         return FormattedText(lines)
 
     def render_details() -> FormattedText:
@@ -290,6 +323,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "header": "bg:#131711",
             "brand": "bold #fff8e6 bg:#131711",
             "brand.logo": "bold #f0cf78 bg:#131711",
+            "brand.block": "bold #e4c477 bg:#131711",
             "search.frame": "bg:#111711",
             "search": "#f5f0e5 bg:#111711",
             "frame.border": "#334039",
@@ -317,19 +351,14 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         }
     )
     group_window = Window(groups_control, wrap_lines=False, style="class:sidebar")
-    group_frame = Frame(group_window, title=" FILE TYPES ", width=Dimension(preferred=28, min=24))
+    group_frame = Frame(group_window, title=" FILE TYPES ", width=Dimension(weight=1, min=20))
     file_window = Window(files_control, wrap_lines=False, style="")
-    files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=3, min=30))
+    files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=4, min=32))
     details_window = Window(details_control, wrap_lines=False)
-    details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(preferred=36, min=28))
+    details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
     header = Window(
-        FormattedTextControl(
-            [
-                ("class:brand.logo", "  ⟦M303⟧  "),
-                ("class:brand", "ＭＡＲＫ３０３"),
-            ]
-        ),
-        height=1,
+        FormattedTextControl(_render_brand()),
+        height=len(BRAND_LINES),
         style="class:header",
     )
     footer = Window(
