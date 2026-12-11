@@ -89,13 +89,13 @@ if [ "${1:-}" = "--uninstall" ]; then
         tool_bin=$("$uv_bin" tool dir --bin 2>/dev/null || printf '%s' "$tool_bin")
     fi
 
-    show_step '01 / 03' 'Uninstall Mark303 and its app environment'
+    show_step '01' 'Uninstall Mark303 and its app environment'
     if [ -n "$uv_bin" ]; then
         installed_tools=$("$uv_bin" tool list 2>/dev/null | awk '/^[^ -][^ ]* v/ {print $1}')
         for package_name in mark303 markitdown; do
             case " $installed_tools " in
                 *" $package_name "*)
-                    if ! run_with_spinner "Removing $package_name CLI and dependencies" "$uv_bin" tool uninstall "$package_name"; then
+                    if ! run_with_spinner 'Uninstalling Mark303 and dependencies' "$uv_bin" tool uninstall "$package_name"; then
                         exit 1
                     fi
                     ;;
@@ -103,14 +103,14 @@ if [ "${1:-}" = "--uninstall" ]; then
         done
     fi
 
-    show_step '02 / 03' 'Remove the Mark303 command shortcuts'
+    show_step '02' 'Remove the Mark303 command shortcuts'
     for alias in m303 md Md MD; do
         if [ -L "$tool_bin/$alias" ] && { [ "$(readlink "$tool_bin/$alias")" = "mark303" ] || [ "$(readlink "$tool_bin/$alias")" = "markitdown" ]; }; then
             rm -f "$tool_bin/$alias"
         fi
     done
 
-    show_step '03 / 03' 'Clean Mark303 shell configuration'
+    show_step '03' 'Clean Mark303 shell configuration'
     for profile_file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME/.zshrc" "$HOME/.config/fish/config.fish"; do
         [ -f "$profile_file" ] || continue
         sed '/# >>> MarkItDown CLI aliases >>>/,/# <<< MarkItDown CLI aliases <<</d; /# >>> Mark303 CLI aliases >>>/,/# <<< Mark303 CLI aliases <<</d' "$profile_file" > "$profile_file.tmp"
@@ -119,7 +119,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     done
 
     printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
-    printf '%s  ✓  MARK303 UNINSTALLED%s\n' "$success" "$reset"
+    printf '%s  MARK303 UNINSTALLED%s\n' "$success" "$reset"
     printf '%s     App and command setup removed.%s\n' "$muted" "$reset"
     printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
     printf '\n'
@@ -127,7 +127,7 @@ if [ "${1:-}" = "--uninstall" ]; then
 fi
 
 show_brand
-show_step '01 / 04' 'Prepare the Python runtime'
+show_step '01' 'Prepare the Python runtime'
 if command -v uv >/dev/null 2>&1; then
     uv_bin=$(command -v uv)
 else
@@ -141,10 +141,10 @@ else
     uv_bin="$uv_install_dir/uv"
 fi
 
-show_step '02 / 04' 'Download and install Mark303'
+show_step '02' 'Download and install Mark303'
 run_with_spinner 'Installing Mark303 and dependencies' "$uv_bin" tool install --upgrade --from 'git+https://github.com/codewarrior303/mark303.git#subdirectory=mark303' mark303
 "$uv_bin" tool uninstall markitdown >/dev/null 2>&1 || true
-show_step '03 / 04' 'Configure the m303 command'
+show_step '03' 'Configure the m303 command'
 "$uv_bin" tool update-shell >/dev/null 2>&1
 
 tool_bin=$("$uv_bin" tool dir --bin)
@@ -203,13 +203,13 @@ EOF
         ;;
 esac
 
-show_step '04 / 04' 'Create your Documents/Mark303 folders'
+show_step '04' 'Create your Documents/Mark303 folders'
 output_dir="$HOME/Documents/Mark303"
 for folder in PDF Word Excel PowerPoint 'Plain text' HTML CSV JSON XML ZIP; do
     mkdir -p "$output_dir/$folder"
 done
 
 printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
-printf '%s  ✓  MARK303 IS READY%s\n' "$success" "$reset"
+printf '%s  MARK303 IS READY%s\n' "$success" "$reset"
 printf '%s     Open a new terminal and run m303.%s\n' "$muted" "$reset"
 printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$success" "$reset"

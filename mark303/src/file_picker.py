@@ -11,7 +11,7 @@ from prompt_toolkit import Application
 from prompt_toolkit.application.current import get_app
 from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.key_binding import KeyBindings
-from prompt_toolkit.layout import Layout, VSplit
+from prompt_toolkit.layout import Layout, VSplit, WindowAlign
 from prompt_toolkit.layout.containers import HSplit, Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.dimension import Dimension
@@ -93,6 +93,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             icon = "▣" if group is None else _group_icon(group)
             entries.append(("class:category.active" if active else "class:category", f"  {'›' if active else ' '}  {icon}  {label}\n", handler))
             entries.append(("class:count.active" if active else "class:count", f"          {count:>4}\n", handler))
+            entries.append(("class:category.divider", "  ──────────────────\n"))
         return FormattedText(entries)
 
     def _group_click(group: str | None):
@@ -117,11 +118,11 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     def _file_click(index: int):
         def handle(mouse_event) -> None:
             if mouse_event.event_type == MouseEventType.SCROLL_DOWN:
-                move(3)
+                move(1)
                 get_app().invalidate()
                 return
             if mouse_event.event_type == MouseEventType.SCROLL_UP:
-                move(-3)
+                move(-1)
                 get_app().invalidate()
                 return
             if mouse_event.event_type != MouseEventType.MOUSE_UP or mouse_event.button != MouseButton.LEFT:
@@ -212,7 +213,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 ("class:detail.label", "\n  LOCATION\n"),
                 ("class:detail.value", f"\n  {relative}\n"),
                 ("class:detail.label", "\n  OUTPUT\n"),
-                ("class:detail.output", f"\n  {output.as_posix()} · Documents/Mark303\n"),
+                ("class:detail.output", f"\n  {output.as_posix()}\n"),
+                ("class:detail.value", "  Documents/Mark303\n"),
                 ("class:detail.note", "\n  Saved directly in its file type folder.\n"),
             ]
         )
@@ -229,7 +231,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     def _down(event) -> None:
         move(1)
 
-    @bindings.add("c-t")
+    @bindings.add("c-down")
     def _toggle_selected(event) -> None:
         matches = filtered()
         if not matches:
@@ -272,7 +274,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "header": "bg:#131711",
             "brand": "bold #f5f0e5 bg:#131711",
             "brand.logo": "bold #e4c477 bg:#131711",
-            "header.path": "#89958d bg:#131711",
+            "search.title": "bold #e4c477 bg:#131711",
             "search.frame": "bg:#111711",
             "search": "#f5f0e5 bg:#111711",
             "frame.border": "#334039",
@@ -280,6 +282,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "sidebar": "bg:#101510",
             "category": "#b5b8aa bg:#101510",
             "category.active": "bold #e4c477 bg:#282619",
+            "category.divider": "#51472b bg:#101510",
             "count": "#778277 bg:#101510",
             "count.active": "bold #d2bd7b bg:#282619",
             "file": "bg:#111510 #e5e4d9",
@@ -307,11 +310,16 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             [
                 ("class:brand.logo", "  ⟦M303⟧  "),
                 ("class:brand", "M A R K 3 0 3"),
-                ("class:header.path", "\n     Search by filename · Ctrl+click or Ctrl+T to select multiple"),
             ]
         ),
-        height=2,
+        height=1,
         style="class:header",
+    )
+    search_title = Window(
+        FormattedTextControl("⌕  SEARCH FILES", focusable=False),
+        height=1,
+        align=WindowAlign.CENTER,
+        style="class:search.title",
     )
     footer = Window(
         FormattedTextControl(
@@ -319,7 +327,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 ("class:footer.key", "  TYPE "), ("class:footer", "filename search   "),
                 ("class:footer.key", "F2/F3 "), ("class:footer", "file type   "),
                 ("class:footer.key", "↑ ↓ "), ("class:footer", "select   "),
-                ("class:footer.key", "CTRL+CLICK / CTRL+T "), ("class:footer", "multi-select   "),
+                ("class:footer.key", "CTRL+CLICK / CTRL+↓ "), ("class:footer", "multi-select   "),
                 ("class:footer.key", "ENTER "), ("class:footer", "convert · multiple → ZIP   "),
                 ("class:footer.key", "ESC "), ("class:footer", "quit  "),
             ]
@@ -330,12 +338,12 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     body = HSplit(
         [
             header,
-            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
-            VSplit([group_frame, files_frame, details_frame], padding=1, padding_char="│", padding_style="class:frame.border"),
+            HSplit([search_title, Frame(search, style="class:search.frame", height=3)], padding=0),
+            VSplit([group_frame, files_frame, details_frame], padding=0, padding_char="│", padding_style="class:frame.border"),
             footer,
         ],
-        padding=1,
-        padding_char="─",
+        padding=0,
+        padding_char="",
         padding_style="class:frame.border",
     )
 
@@ -357,7 +365,13 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         full_screen=True,
         mouse_support=True,
     )
-    return app.run(pre_run=lambda: app.create_background_task(index_files()))
+    try:
+        return app.run(pre_run=lambda: app.create_background_task(index_files()))
+    finally:
+        # A few terminal emulators can leave SGR mouse reporting enabled if the
+        # UI exits while a mouse event is still being processed. Explicitly
+        # restore normal terminal input before returning to the user's shell.
+        os.write(1, b"\x1b[?1000l\x1b[?1015l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?25h\x1b[0m")
 
 
 def _file_icon(suffix: str) -> str:

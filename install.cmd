@@ -11,7 +11,7 @@ echo   +------------------------------------------------+
 echo   ^|  [[M303]]  MARK303                            ^|
 echo   +------------------------------------------------+
 echo.
-echo   [01/04]  Prepare the Python runtime
+echo   ◆ 01  Prepare the Python runtime
 
 rem Preserve an existing CMD AutoRun configuration. Reinstall is safe when our loader is already registered.
 set "AUTORUN_CHECK=%TEMP%\mark303-autorun-%RANDOM%.txt"
@@ -65,7 +65,7 @@ set "UV_EXE=%UV_INSTALL_DIR%\uv.exe"
 
 :have_uv
 if not exist "%UV_TOOL_BIN_DIR%" mkdir "%UV_TOOL_BIN_DIR%"
-echo   [02/04]  Download and install Mark303
+echo   ◆ 02  Download and install Mark303
 mkdir "%WORK_DIR%\source" 2>nul
 set "SOURCE_ARCHIVE=%WORK_DIR%\source.zip"
 curl.exe --fail --location --silent --show-error "https://github.com/codewarrior303/mark303/archive/refs/heads/main.zip" --output "%SOURCE_ARCHIVE%"
@@ -75,6 +75,7 @@ if errorlevel 1 (
     echo Could not extract the Mark303 source archive. Windows tar.exe is required.
     goto :fail
 )
+echo   ✓ Installing Mark303 and dependencies complete.
 
 for /d %%I in ("%WORK_DIR%\source\mark303-*") do if exist "%%I\mark303\pyproject.toml" set "PROJECT_DIR=%%I\mark303"
 if not defined PROJECT_DIR (
@@ -100,7 +101,7 @@ if exist "%LOCALAPPDATA%\MarkItDown\mdinit.cmd" del "%LOCALAPPDATA%\MarkItDown\m
 if exist "%LOCALAPPDATA%\MarkItDown" rmdir "%LOCALAPPDATA%\MarkItDown" >nul 2>&1
 
 set "INSTALL_DIR=%LOCALAPPDATA%\Mark303"
-echo   [03/04]  Configure the m303 command
+echo   ◆ 03  Configure the m303 command
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if exist "%INSTALL_DIR%\mdinit.cmd" del "%INSTALL_DIR%\mdinit.cmd"
 set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
@@ -118,7 +119,7 @@ reg add "%REG_KEY%" /v AutoRun /t REG_SZ /d "call %INIT_SHORT%" /f >nul
 if errorlevel 1 goto :fail
 
 call "%INIT_FILE%"
-echo   [04/04]  Create Documents\Mark303 folders
+echo   ◆ 04  Create your Documents\Mark303 folders
 set "OUTPUT_DIR=%USERPROFILE%\Documents\Mark303"
 if not exist "%OUTPUT_DIR%" (
     mkdir "%OUTPUT_DIR%"
@@ -136,7 +137,7 @@ if not exist "%OUTPUT_DIR%\Plain text" (
 )
 echo.
 echo   ================================================
-echo     [OK] MARK303 IS READY
+echo     MARK303 IS READY
 echo     Open a new Command Prompt and run m303.
 echo   ================================================
 echo.

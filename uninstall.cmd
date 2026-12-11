@@ -14,7 +14,7 @@ echo   ^|  [[M303]]  MARK303                            ^|
 echo   ^|          CLEAN UNINSTALL                     ^|
 echo   +------------------------------------------------+
 echo.
-echo   [1/3]  Removing the Mark303 app...
+echo   ◆ 01  Uninstall Mark303 and its app environment
 
 reg query "%REG_KEY%" /v AutoRun > "%AUTORUN_CHECK%" 2>nul
 if not errorlevel 1 (
@@ -35,7 +35,8 @@ if exist "%LOCALAPPDATA%\Programs\uv\uv.exe" (
 )
 :uv_done
 
-echo   [2/3]  Clearing Command Prompt shortcuts...
+echo   ✓ Uninstalling Mark303 and dependencies complete.
+echo   ◆ 02  Remove the Mark303 command shortcuts
 doskey m303=
 doskey md=
 doskey Md=
@@ -45,10 +46,10 @@ if exist "%OLD_INIT_FILE%" del "%OLD_INIT_FILE%"
 if exist "%INSTALL_DIR%" rmdir "%INSTALL_DIR%" >nul 2>&1
 if exist "%OLD_INSTALL_DIR%\mdinit.cmd" del "%OLD_INSTALL_DIR%\mdinit.cmd"
 if exist "%OLD_INSTALL_DIR%" rmdir "%OLD_INSTALL_DIR%" >nul 2>&1
-echo   [3/3]  Finishing cleanup...
+echo   ◆ 03  Clean Mark303 shell configuration
 echo.
 echo   +------------------------------------------------+
-echo   ^|  [OK] MARK303 UNINSTALL COMPLETE               ^|
+echo   ^|      MARK303 UNINSTALLED                       ^|
 echo   ^|       App and command setup removed.            ^|
 echo   +------------------------------------------------+
 echo   Open a new Command Prompt to finish refreshing commands.
