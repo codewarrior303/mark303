@@ -350,7 +350,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     group_window = Window(groups_control, wrap_lines=False, style="class:sidebar")
     group_frame = Frame(group_window, title=" FILE TYPES ", width=Dimension(weight=1, min=20))
     file_window = Window(files_control, wrap_lines=False, style="")
-    files_frame = Frame(file_window, title=" ⌕  SEARCH FILES ", width=Dimension(weight=4, min=32))
+    files_frame = Frame(file_window, title=" FILES   ·   ⌕ SEARCH FILES ", width=Dimension(weight=4, min=32))
     details_window = Window(details_control, wrap_lines=False)
     details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
     header = Window(
@@ -386,10 +386,18 @@ def choose_file(root: Path) -> Path | list[Path] | None:
 
         def align_credit(parts: list[tuple[str, str]]) -> FormattedText | None:
             content_width = sum(get_cwidth(text) for _, text in parts)
-            gap = columns - content_width - get_cwidth(credit)
+            right_margin = 4
+            gap = columns - content_width - get_cwidth(credit) - right_margin
             if gap < 2:
                 return None
-            return FormattedText(parts + [("class:footer", " " * gap), ("class:footer.credit", credit)])
+            return FormattedText(
+                parts
+                + [
+                    ("class:footer", " " * gap),
+                    ("class:footer.credit", credit),
+                    ("class:footer", " " * right_margin),
+                ]
+            )
 
         aligned = align_credit(full)
         if aligned is not None:

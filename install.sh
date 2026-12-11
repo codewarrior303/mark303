@@ -120,7 +120,7 @@ if [ "${1:-}" = "--uninstall" ]; then
         rm -f "$profile_file.tmp"
     done
 
-    printf '\n%s  ✓  Uninstalling Mark303 and dependencies complete.%s\n' "$success" "$reset"
+    printf '\n%s  ✓  Uninstalling Mark303 and dependencies.%s\n' "$success" "$reset"
     printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
     status='MARK303 UNINSTALLED'
     indent=$(( (49 - ${#status}) / 2 ))
