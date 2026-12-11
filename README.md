@@ -54,6 +54,3 @@ curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install
 
 The uninstall command removes Mark303 and its `md`, `Md`, and `MD` shell shortcuts. Restart the terminal afterward.
 
-## License
-
-MIT. See [LICENSE](LICENSE).
