@@ -39,23 +39,23 @@ def main() -> int:
         if isinstance(selected, list):
             try:
                 archive = _run_with_spinner(
-                    f"Converting {len(selected)} files to Markdown…",
+                    f"Converting {len(selected)} files…",
                     lambda: _convert_many(selected),
                 )
             except Exception as exc:
                 print(f"Mark303: {exc}", file=sys.stderr)
                 return 1
-            print(f"Saved {len(selected)} Markdown files to {archive}")
+            _print_saved(f"Saved {len(selected)} Markdown files to {archive}")
             return 0
         try:
             output = _run_with_spinner(
-                f"Converting {selected.name} to Markdown…",
+                f"Converting {selected.name}…",
                 lambda: _convert_one(selected),
             )
         except Exception as exc:
             print(f"Mark303: {exc}", file=sys.stderr)
             return 1
-        print(f"Saved Markdown to {output}")
+        _print_saved(f"Saved Markdown to {output}")
         return 0
     elif len(source_path) > 1 and source_path[0] == source_path[-1] and source_path[0] in {"'", '"'}:
         source_path = source_path[1:-1]
@@ -72,8 +72,15 @@ def main() -> int:
         print(f"Mark303: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Saved Markdown to {output}")
+    _print_saved(f"Saved Markdown to {output}")
     return 0
+
+
+def _print_saved(message: str) -> None:
+    if sys.stdout.isatty():
+        print(f"\033[1;33m✓ {message}\033[0m")
+    else:
+        print(message)
 
 
 def _run_with_spinner(label: str, fn):
@@ -94,13 +101,22 @@ def _run_with_spinner(label: str, fn):
     thread.start()
     frames = itertools.cycle("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
     is_tty = sys.stdout.isatty()
+    rule = "\033[33m" + ("─" * 44) + "\033[0m"
+    if is_tty:
+        sys.stdout.write(
+            f"\n  \033[1;33m⟦M303⟧\033[0m  \033[1mＭ Ａ Ｒ Ｋ ３ ０ ３\033[0m\n"
+            f"{rule}\n"
+            f"  \033[33m⠋\033[0m  {label}\n"
+            f"{rule}\033[1A\r"
+        )
+        sys.stdout.flush()
     while not done.is_set():
         if is_tty:
-            sys.stdout.write(f"\r\033[33m{next(frames)}\033[0m {label}")
+            sys.stdout.write(f"\r  \033[33m{next(frames)}\033[0m  {label}\033[K")
             sys.stdout.flush()
         done.wait(0.08)
     if is_tty:
-        sys.stdout.write("\r\033[K")
+        sys.stdout.write("\033[1B\r\033[K\033[3A\033[J")
         sys.stdout.flush()
     if error_box:
         raise error_box[0]
