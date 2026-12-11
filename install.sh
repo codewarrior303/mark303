@@ -216,7 +216,9 @@ for folder in PDF Word Excel PowerPoint 'Plain text' HTML CSV JSON XML ZIP; do
     mkdir -p "$output_dir/$folder"
 done
 
-printf '%s  ✓  Installing Mark303 and dependencies complete.%s\n' "$success" "$reset"
+status='✓  Installing Mark303 and dependencies'
+indent=$(( (49 - ${#status}) / 2 ))
+printf '%s%*s%s%s\n' "$success" "$indent" '' "$status" "$reset"
 printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
 status='MARK303 IS READY'
 indent=$(( (49 - ${#status}) / 2 ))
