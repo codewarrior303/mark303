@@ -221,7 +221,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             name_line = f"{marker}{checkbox} {icon}    {path.name}"
             path_line = f"{indent}{relative}"
             lines.append((style, f"{name_line}{' ' * max(0, window_width - get_cwidth(name_line))}\n", click))
-            path_style = "class:path.selected" if index == selected[0] else "class:path"
+            path_style = "class:path.selected" if is_selected else "class:path"
             lines.append((path_style, f"{path_line}{' ' * max(0, window_width - get_cwidth(path_line))}\n", click))
             if not compact_rows:
                 divider_width = max(4, window_width - item_indent - 2)
@@ -362,16 +362,12 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         FormattedTextControl(
             [
                 ("class:header", "\n"),
-                ("class:brand.logo", "  ▛▀▜  "),
-                ("class:brand", "┏┳┓┏━┓┏━┓╻┏   ┏━┓┏━┓┏━┓\n"),
-                ("class:brand.logo", "  ▌M▐  "),
-                ("class:brand", "┃┃┃┣━┫┣┳┛┣┻┓  ╺━┫┃┃┃╺━┫\n"),
-                ("class:brand.logo", "  ▙▄▟  "),
-                ("class:brand", "╹ ╹╹ ╹╹┗╸╹ ╹  ┗━┛┗━┛┗━┛\n"),
-                ("class:header", "\n"),
+                ("class:brand.logo", "  ⟦M303⟧  "),
+                ("class:brand", "ＭＡＲＫ３０３"),
+                ("class:brand", "\n"),
             ]
         ),
-        height=5,
+        height=3,
         style="class:header",
     )
     def render_footer() -> FormattedText:
@@ -440,26 +436,10 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         height=1,
         style="class:footer",
     )
-    def search_title() -> str:
-        cols = terminal_columns()
-        rows = terminal_rows()
-        show_groups = cols >= 76 and rows >= 16
-        show_details = cols >= 112 and rows >= 22
-        total_weight = (1 if show_groups else 0) + 4 + (2 if show_details else 0)
-        left_weight = 1 if show_groups else 0
-        files_center = int(cols * (left_weight + 2) / total_weight)
-        offset = files_center - (cols // 2)
-        base = " ⌕  SEARCH FILES "
-        if offset < 0:
-            return base + (" " * (-offset * 2))
-        if offset > 0:
-            return (" " * (offset * 2)) + base
-        return base
-
     body = HSplit(
         [
             header,
-            Frame(search, title=search_title, style="class:search.frame", height=3),
+            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
             VSplit(
                 [
                     ConditionalContainer(group_frame, Condition(lambda: terminal_columns() >= 76 and terminal_rows() >= 16)),
@@ -507,6 +487,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 import termios
 
                 if os.isatty(0):
+                    time.sleep(0.05)
                     termios.tcflush(0, termios.TCIFLUSH)
             except (ImportError, OSError):
                 pass
