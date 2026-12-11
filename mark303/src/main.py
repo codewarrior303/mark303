@@ -99,7 +99,7 @@ def _run_with_spinner(label: str, fn):
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
-    frames = itertools.cycle(["M", "ᴍ", "M", "ᴍ"])
+    frames = itertools.cycle(["|", "/", "-", "\\"])
     is_tty = sys.stdout.isatty()
     gold = "\033[38;2;240;207;120m"
     reset = "\033[0m"
@@ -111,7 +111,7 @@ def _run_with_spinner(label: str, fn):
             if is_tty:
                 sys.stdout.write(f"\r{gold}{next(frames)}  {label}{reset}\033[K")
                 sys.stdout.flush()
-            done.wait(0.18)
+            done.wait(0.1)
     finally:
         if is_tty:
             sys.stdout.write("\r\033[K\033[?25h")
