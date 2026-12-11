@@ -5,7 +5,6 @@
 ### Convert documents into Markdown. Find files, select, and convert—all from your terminal.
 
 <p>
-  <a href="https://github.com/codewarrior303/mark303"><img src="https://img.shields.io/github/stars/codewarrior303/mark303?style=flat-square&label=GitHub%20stars&color=e4c477" alt="GitHub stars"></a>
   <img src="https://img.shields.io/badge/version-v1.0.2-6f9e83?style=flat-square" alt="Mark303 version 1.0.2">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-7287a3?style=flat-square" alt="Available for Windows, macOS, and Linux">
   <img src="https://img.shields.io/badge/install-from%20GitHub-c6a86a?style=flat-square" alt="Install from GitHub">
