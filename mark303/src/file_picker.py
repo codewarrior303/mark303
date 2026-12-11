@@ -100,7 +100,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         for path in files:
             if not query or query in path.name.casefold():
                 counts[EXTENSION_GROUP[path.suffix.lower()]] += 1
-        entries: list[tuple[str, str]] = [("class:sidebar", "\n")]
+        entries: list[tuple[str, str]] = []
         options: list[tuple[str | None, str, int]] = [(None, "All files", sum(counts.values()))]
         options.extend((name, name, counts[name]) for name in groups)
         sidebar_width = group_window.render_info.window_width if group_window and group_window.render_info else 24
@@ -118,12 +118,14 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             count_style = "class:count.active" if active else "class:count"
             gap = max(1, sidebar_width - title_width - get_cwidth(count_text) - right_inset)
             row_width = title_width + gap + get_cwidth(count_text)
+            pad_line = f"{' ' * sidebar_width}\n"
+            entries.append((category_style, pad_line, handler))
             entries.append((category_style, title, handler))
             entries.append((count_style, f"{' ' * gap}{count_text}", handler))
             entries.append((category_style, f"{' ' * max(right_inset, sidebar_width - row_width)}\n", handler))
-            entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
+            entries.append((category_style, pad_line, handler))
             if option_index < len(options) - 1:
-                entries.append(("class:sidebar", "\n"))
+                entries.append(("class:category.divider", f"{' ' * rule_indent}{'─' * rule_width}\n"))
         return FormattedText(entries)
 
     def _group_click(group: str | None):
@@ -334,10 +336,10 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             "count": "#778277 bg:#101510",
             "count.active": "bold #d2bd7b bg:#282619",
             "file": "bg:#111510 #e5e4d9",
-            "file.selected": "bold bg:#34452f #fff6dc",
+            "file.selected": "bold bg:#282619 #e4c477",
             "file.divider": "#6c5a2c bg:#111510",
             "path": "bg:#111510 #849184",
-            "path.selected": "bg:#34452f #c5d1b1",
+            "path.selected": "bg:#282619 #d2bd7b",
             "empty": "#929c8c",
             "detail.label": "bold #b7a975",
             "detail.name": "bold #f5f0e5",
@@ -360,12 +362,16 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         FormattedTextControl(
             [
                 ("class:header", "\n"),
-                ("class:brand.logo", "  ⟦M303⟧  "),
-                ("class:brand", "ＭＡＲＫ３０３"),
-                ("class:brand", "\n"),
+                ("class:brand.logo", "  ▛▀▜  "),
+                ("class:brand", "┏┳┓┏━┓┏━┓╻┏   ┏━┓┏━┓┏━┓\n"),
+                ("class:brand.logo", "  ▌M▐  "),
+                ("class:brand", "┃┃┃┣━┫┣┳┛┣┻┓  ╺━┫┃┃┃╺━┫\n"),
+                ("class:brand.logo", "  ▙▄▟  "),
+                ("class:brand", "╹ ╹╹ ╹╹┗╸╹ ╹  ┗━┛┗━┛┗━┛\n"),
+                ("class:header", "\n"),
             ]
         ),
-        height=3,
+        height=5,
         style="class:header",
     )
     def render_footer() -> FormattedText:
@@ -434,10 +440,26 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         height=1,
         style="class:footer",
     )
+    def search_title() -> str:
+        cols = terminal_columns()
+        rows = terminal_rows()
+        show_groups = cols >= 76 and rows >= 16
+        show_details = cols >= 112 and rows >= 22
+        total_weight = (1 if show_groups else 0) + 4 + (2 if show_details else 0)
+        left_weight = 1 if show_groups else 0
+        files_center = int(cols * (left_weight + 2) / total_weight)
+        offset = files_center - (cols // 2)
+        base = " ⌕  SEARCH FILES "
+        if offset < 0:
+            return base + (" " * (-offset * 2))
+        if offset > 0:
+            return (" " * (offset * 2)) + base
+        return base
+
     body = HSplit(
         [
             header,
-            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
+            Frame(search, title=search_title, style="class:search.frame", height=3),
             VSplit(
                 [
                     ConditionalContainer(group_frame, Condition(lambda: terminal_columns() >= 76 and terminal_rows() >= 16)),

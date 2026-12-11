@@ -134,7 +134,7 @@ if not exist "%OUTPUT_DIR%\Plain text" (
     mkdir "%OUTPUT_DIR%\Plain text"
     if errorlevel 1 goto :fail
 )
-echo         ✓  Installing Mark303 and dependencies
+echo   ✓  Installing Mark303 and dependencies
 echo.
 echo   ================================================
 echo                 MARK303 IS READY
