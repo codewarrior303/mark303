@@ -190,7 +190,20 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         if not matches:
             if indexing[0]:
                 return FormattedText([("class:empty", "\n  Scanning folders…\n  You can search while indexing continues.\n")])
-            return FormattedText([("class:empty", "\n  No matching files\n  Try a different search or file group.\n")])
+            window_width = file_window.render_info.window_width if file_window and file_window.render_info else 48
+            window_height = file_window.render_info.window_height if file_window and file_window.render_info else 12
+            top_pad = max(1, (window_height - 4) // 2)
+            def center_line(text: str, style: str) -> tuple[str, str]:
+                pad = max(0, (window_width - get_cwidth(text)) // 2)
+                return (style, f"{' ' * pad}{text}\n")
+            return FormattedText(
+                [
+                    ("class:empty", "\n" * top_pad),
+                    center_line("⌕  No matching files", "class:detail.label"),
+                    center_line("──────────────────────", "class:file.divider"),
+                    center_line("Try a different search or file group.", "class:muted"),
+                ]
+            )
 
         selected[0] = min(selected[0], len(matches) - 1)
         window_height = file_window.render_info.window_height if file_window and file_window.render_info else 30
@@ -438,11 +451,16 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     body = HSplit(
         [
             header,
-            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
             VSplit(
                 [
                     ConditionalContainer(group_frame, Condition(lambda: terminal_columns() >= 76 and terminal_rows() >= 16)),
-                    files_frame,
+                    HSplit(
+                        [
+                            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
+                            files_frame,
+                        ],
+                        width=Dimension(weight=4, min=32),
+                    ),
                     ConditionalContainer(details_frame, Condition(lambda: terminal_columns() >= 112 and terminal_rows() >= 22)),
                 ],
                 padding=0,
