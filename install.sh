@@ -15,7 +15,9 @@ else
 fi
 
 show_brand() {
-    printf '\n%s  ⟦M303⟧  M A R K 3 0 3%s\n' "$accent" "$reset"
+    brand='⟦M303⟧  M A R K 3 0 3'
+    indent=$(( (49 - ${#brand}) / 2 ))
+    printf '\n%s%*s%s%s\n' "$accent" "$indent" '' "$brand" "$reset"
     printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$accent" "$reset"
 }
 
@@ -62,7 +64,6 @@ run_with_spinner() {
     done
 
     if wait "$spinner_pid"; then
-        printf '\r%s  ✓  %s complete.%s\n' "$success" "$spinner_label" "$reset"
         rm -f "$spinner_log" "$spinner_status"
     else
         command_status=$?
@@ -118,8 +119,11 @@ if [ "${1:-}" = "--uninstall" ]; then
         rm -f "$profile_file.tmp"
     done
 
+    printf '\n%s  ✓  Uninstalling Mark303 and dependencies complete.%s\n' "$success" "$reset"
     printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
-    printf '%s  MARK303 UNINSTALLED%s\n' "$success" "$reset"
+    status='MARK303 UNINSTALLED'
+    indent=$(( (49 - ${#status}) / 2 ))
+    printf '%s%*s%s%s\n' "$success" "$indent" '' "$status" "$reset"
     printf '%s     App and command setup removed.%s\n' "$muted" "$reset"
     printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
     printf '\n'
@@ -209,7 +213,10 @@ for folder in PDF Word Excel PowerPoint 'Plain text' HTML CSV JSON XML ZIP; do
     mkdir -p "$output_dir/$folder"
 done
 
+printf '%s  ✓  Installing Mark303 and dependencies complete.%s\n' "$success" "$reset"
 printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
-printf '%s  MARK303 IS READY%s\n' "$success" "$reset"
+status='MARK303 IS READY'
+indent=$(( (49 - ${#status}) / 2 ))
+printf '%s%*s%s%s\n' "$success" "$indent" '' "$status" "$reset"
 printf '%s     Open a new terminal and run m303.%s\n' "$muted" "$reset"
 printf '%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n\n' "$success" "$reset"

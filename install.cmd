@@ -8,7 +8,7 @@ set "UV_TOOL_BIN_DIR=%USERPROFILE%\.local\bin"
 
 echo.
 echo   +------------------------------------------------+
-echo   ^|  [[M303]]  MARK303                            ^|
+echo   ^|             [[M303]]  MARK303                 ^|
 echo   +------------------------------------------------+
 echo.
 echo   ◆ 01  Prepare the Python runtime
@@ -75,7 +75,6 @@ if errorlevel 1 (
     echo Could not extract the Mark303 source archive. Windows tar.exe is required.
     goto :fail
 )
-echo   ✓ Installing Mark303 and dependencies complete.
 
 for /d %%I in ("%WORK_DIR%\source\mark303-*") do if exist "%%I\mark303\pyproject.toml" set "PROJECT_DIR=%%I\mark303"
 if not defined PROJECT_DIR (
@@ -135,9 +134,10 @@ if not exist "%OUTPUT_DIR%\Plain text" (
     mkdir "%OUTPUT_DIR%\Plain text"
     if errorlevel 1 goto :fail
 )
+echo   ✓ Installing Mark303 and dependencies complete.
 echo.
 echo   ================================================
-echo     MARK303 IS READY
+echo                 MARK303 IS READY
 echo     Open a new Command Prompt and run m303.
 echo   ================================================
 echo.
