@@ -153,9 +153,9 @@ def _pdf_to_markdown(content: bytes) -> str:
         pages = []
         for index, page in enumerate(pdf.pages, start=1):
             text = (page.extract_text() or "").strip()
-            if not text or (page.images and len(text) < 40):
+            if not text or page.images:
                 ocr_text = _ocr_page_image(page)
-                if ocr_text:
+                if ocr_text and ocr_text not in text:
                     text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
             if text:
                 pages.append(f"## Page {index}\n\n{text}")
