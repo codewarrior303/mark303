@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import sys
 import tempfile
+import threading
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -36,14 +38,20 @@ def main() -> int:
             return 0
         if isinstance(selected, list):
             try:
-                archive = _convert_many(selected)
+                archive = _run_with_spinner(
+                    f"Converting {len(selected)} files to Markdown…",
+                    lambda: _convert_many(selected),
+                )
             except Exception as exc:
                 print(f"Mark303: {exc}", file=sys.stderr)
                 return 1
             print(f"Saved {len(selected)} Markdown files to {archive}")
             return 0
         try:
-            output = _convert_one(selected)
+            output = _run_with_spinner(
+                f"Converting {selected.name} to Markdown…",
+                lambda: _convert_one(selected),
+            )
         except Exception as exc:
             print(f"Mark303: {exc}", file=sys.stderr)
             return 1
@@ -66,6 +74,37 @@ def main() -> int:
 
     print(f"Saved Markdown to {output}")
     return 0
+
+
+def _run_with_spinner(label: str, fn):
+    """Run fn in a background thread while showing a terminal spinner."""
+    done = threading.Event()
+    result_box: list = []
+    error_box: list[BaseException] = []
+
+    def worker() -> None:
+        try:
+            result_box.append(fn())
+        except BaseException as exc:
+            error_box.append(exc)
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+    frames = itertools.cycle("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
+    is_tty = sys.stdout.isatty()
+    while not done.is_set():
+        if is_tty:
+            sys.stdout.write(f"\r\033[33m{next(frames)}\033[0m {label}")
+            sys.stdout.flush()
+        done.wait(0.08)
+    if is_tty:
+        sys.stdout.write("\r\033[K")
+        sys.stdout.flush()
+    if error_box:
+        raise error_box[0]
+    return result_box[0]
 
 
 def _convert_one(source: Path) -> Path:
