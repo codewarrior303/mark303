@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mark303"
+version = "1.0.1"
+description = 'Mark303 document-to-Markdown converter and terminal file picker'
+readme = "README.md"
+requires-python = ">=3.10,<3.15"
+license = "MIT"
+authors = [{ name = "Ahnaf Shahriar Abir" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
+]
+dependencies = [
+  "beautifulsoup4",
+  "markdownify",
+  "defusedxml",
+  "pdfplumber",
+  "python-pptx",
+  "mammoth>=1.12.2,<2",
+  "pandas",
+  "openpyxl",
+  "xlrd",
+  "lxml",
+  "prompt-toolkit>=3.0.50,<4",
+]
+
+[project.urls]
+Documentation = "https://github.com/codewarrior303/mark303#readme"
+Source = "https://github.com/codewarrior303/mark303"
+
+[project.scripts]
+mark303 = "mark303.main:main"
+
+[tool.setuptools]
+package-dir = { mark303 = "src" }
+packages = ["mark303"]

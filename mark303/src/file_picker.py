@@ -1,0 +1,423 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import stat
+import time
+from collections import defaultdict
+from pathlib import Path
+
+from prompt_toolkit import Application
+from prompt_toolkit.application.current import get_app
+from prompt_toolkit.formatted_text import FormattedText
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.layout import Layout, VSplit
+from prompt_toolkit.layout.containers import HSplit, Window
+from prompt_toolkit.layout.controls import FormattedTextControl
+from prompt_toolkit.layout.dimension import Dimension
+from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifier
+from prompt_toolkit.styles import Style
+from prompt_toolkit.widgets import Frame, TextArea
+
+
+GROUPS = (
+    ("PDF", {".pdf"}),
+    ("Word", {".docx"}),
+    ("Excel", {".xlsx", ".xls"}),
+    ("PowerPoint", {".pptx"}),
+    ("Plain text", {".txt", ".text", ".log"}),
+    ("HTML", {".html", ".htm"}),
+    ("CSV", {".csv"}),
+    ("JSON", {".json"}),
+    ("XML", {".xml"}),
+)
+EXTENSION_GROUP = {extension: name for name, extensions in GROUPS for extension in extensions}
+
+
+def choose_file(root: Path) -> Path | list[Path] | None:
+    """Show a styled, searchable picker rooted at the current directory."""
+    files: list[Path] = []
+    indexing = [True]
+    search = TextArea(
+        prompt="  ",
+        multiline=False,
+        height=1,
+        style="class:search",
+    )
+    selected = [0]
+    selected_files: set[Path] = set()
+    selected_group: list[str | None] = [None]
+    file_window: Window | None = None
+    bindings = KeyBindings()
+    app: Application[Path | list[Path] | None]
+    groups = [name for name, _ in GROUPS]
+
+    def filtered() -> list[Path]:
+        query = search.text.strip().casefold()
+        return [
+            path
+            for path in files
+            if (selected_group[0] is None or EXTENSION_GROUP[path.suffix.lower()] == selected_group[0])
+            and (not query or query in path.name.casefold())
+        ]
+
+    def move(delta: int) -> None:
+        matches = filtered()
+        if matches:
+            selected[0] = max(0, min(selected[0] + delta, len(matches) - 1))
+            if file_window is not None:
+                file_window.vertical_scroll = 0
+
+    def move_group(delta: int) -> None:
+        choices = [None, *groups]
+        current = choices.index(selected_group[0])
+        selected_group[0] = choices[(current + delta) % len(choices)]
+        selected[0] = 0
+        if file_window is not None:
+            file_window.vertical_scroll = 0
+
+    def render_groups() -> FormattedText:
+        counts: dict[str, int] = defaultdict(int)
+        query = search.text.strip().casefold()
+        for path in files:
+            if not query or query in path.name.casefold():
+                counts[EXTENSION_GROUP[path.suffix.lower()]] += 1
+        entries: list[tuple[str, str]] = []
+        options: list[tuple[str | None, str, int]] = [(None, "All files", sum(counts.values()))]
+        options.extend((name, name, counts[name]) for name in groups)
+        for group, label, count in options:
+            active = group == selected_group[0]
+            handler = _group_click(group)
+            icon = "▣" if group is None else _group_icon(group)
+            entries.append(("class:category.active" if active else "class:category", f"  {'›' if active else ' '}  {icon}  {label}\n", handler))
+            entries.append(("class:count.active" if active else "class:count", f"          {count:>4}\n", handler))
+        return FormattedText(entries)
+
+    def _group_click(group: str | None):
+        def handle(mouse_event) -> None:
+            if mouse_event.event_type == MouseEventType.MOUSE_UP and mouse_event.button == MouseButton.LEFT:
+                selected_group[0] = group
+                selected[0] = 0
+                selected_files.clear()
+                if file_window is not None:
+                    file_window.vertical_scroll = 0
+                get_app().invalidate()
+            elif mouse_event.event_type == MouseEventType.SCROLL_DOWN:
+                move_group(1)
+                get_app().invalidate()
+            elif mouse_event.event_type == MouseEventType.SCROLL_UP:
+                move_group(-1)
+                get_app().invalidate()
+        return handle
+
+    last_click: list[tuple[int, float] | None] = [None]
+
+    def _file_click(index: int):
+        def handle(mouse_event) -> None:
+            if mouse_event.event_type == MouseEventType.SCROLL_DOWN:
+                move(3)
+                get_app().invalidate()
+                return
+            if mouse_event.event_type == MouseEventType.SCROLL_UP:
+                move(-3)
+                get_app().invalidate()
+                return
+            if mouse_event.event_type != MouseEventType.MOUSE_UP or mouse_event.button != MouseButton.LEFT:
+                return
+            matches = filtered()
+            if index >= len(matches):
+                return
+            now = time.monotonic()
+            previous = last_click[0]
+            path = matches[index]
+            ctrl_click = MouseModifier.CONTROL in mouse_event.modifiers
+            if ctrl_click:
+                if path in selected_files:
+                    selected_files.remove(path)
+                else:
+                    selected_files.add(path)
+                selected[0] = index
+                last_click[0] = None
+            elif previous is not None and previous[0] == index and now - previous[1] < 0.45:
+                get_app().exit(result=matches[index])
+                return
+            else:
+                selected_files.clear()
+                selected[0] = index
+                last_click[0] = (index, now)
+            if file_window is not None:
+                file_window.vertical_scroll = 0
+            get_app().invalidate()
+        return handle
+
+    def render_files() -> FormattedText:
+        matches = filtered()
+        if not matches:
+            if indexing[0]:
+                return FormattedText([("class:empty", "\n  Scanning folders…\n  You can search while indexing continues.\n")])
+            return FormattedText([("class:empty", "\n  No matching files\n  Try a different search or file group.\n")])
+
+        selected[0] = min(selected[0], len(matches) - 1)
+        window_height = file_window.render_info.window_height if file_window and file_window.render_info else 30
+        page_size = max(8, min(100, window_height // 2 + 2))
+        start = max(0, min(selected[0] - 2, len(matches) - page_size))
+        visible = matches[start : start + page_size]
+        lines: list[tuple[str, str]] = []
+        for offset, path in enumerate(visible):
+            index = start + offset
+            relative = str(path.relative_to(root))
+            is_selected = index == selected[0] or path in selected_files
+            style = "class:file.selected" if is_selected else "class:file"
+            icon = _file_icon(path.suffix.lower())
+            marker = "  ▸ " if index == selected[0] else "    "
+            checkbox = "☑" if path in selected_files else "□"
+            click = _file_click(index)
+            lines.append((style, f"{marker}{checkbox} {icon}  {path.name}\n", click))
+            lines.append(("class:path.selected" if index == selected[0] else "class:path", f"        {relative}\n", click))
+        return FormattedText(lines)
+
+    def render_details() -> FormattedText:
+        matches = filtered()
+        if len(selected_files) > 1:
+            return FormattedText(
+                [
+                    ("class:detail.label", "\n  MULTIPLE FILES SELECTED\n"),
+                    ("class:detail.name", f"\n  {len(selected_files)} documents ready\n"),
+                    ("class:detail.label", "\n  OUTPUT\n"),
+                    ("class:detail.output", "\n  ZIP · Documents/Mark303/ZIP\n"),
+                    ("class:detail.note", "\n  Converted Markdown files will be packaged together.\n"),
+                ]
+            )
+        if not matches:
+            message = "\n  Indexing your files…\n" if indexing[0] else "\n  Select a file to see its details.\n"
+            return FormattedText([("class:muted", message)])
+        path = next(iter(selected_files)) if selected_files else matches[min(selected[0], len(matches) - 1)]
+        try:
+            size = _format_size(path.stat().st_size)
+        except OSError:
+            size = "Unavailable"
+        relative = str(path.relative_to(root))
+        output = Path(EXTENSION_GROUP[path.suffix.lower()]) / path.relative_to(root).with_suffix(".md")
+        return FormattedText(
+            [
+                ("class:detail.label", "\n  SELECTED FILE\n"),
+                ("class:detail.name", f"\n  {_file_icon(path.suffix.lower())}  {path.name}\n"),
+                ("class:detail.value", f"\n  {EXTENSION_GROUP[path.suffix.lower()]} · {size}\n"),
+                ("class:detail.label", "\n  LOCATION\n"),
+                ("class:detail.value", f"\n  {relative}\n"),
+                ("class:detail.label", "\n  OUTPUT\n"),
+                ("class:detail.output", f"\n  {output.as_posix()} · Documents/Mark303\n"),
+                ("class:detail.note", "\n  Saved in its file type folder, preserving the source folder path.\n"),
+            ]
+        )
+
+    groups_control = FormattedTextControl(render_groups, focusable=False)
+    files_control = FormattedTextControl(render_files, focusable=False)
+    details_control = FormattedTextControl(render_details, focusable=False)
+
+    @bindings.add("up")
+    def _up(event) -> None:
+        move(-1)
+
+    @bindings.add("down")
+    def _down(event) -> None:
+        move(1)
+
+    @bindings.add("c-t")
+    def _toggle_selected(event) -> None:
+        matches = filtered()
+        if not matches:
+            return
+        path = matches[selected[0]]
+        if path in selected_files:
+            selected_files.remove(path)
+        else:
+            selected_files.add(path)
+        last_click[0] = None
+        event.app.invalidate()
+
+    @bindings.add("f2")
+    def _previous_group(event) -> None:
+        move_group(-1)
+
+    @bindings.add("f3")
+    def _next_group(event) -> None:
+        move_group(1)
+
+    @bindings.add("c-c")
+    @bindings.add("escape")
+    def _exit(event) -> None:
+        event.app.exit(result=None)
+
+    @bindings.add("enter")
+    def _select(event) -> None:
+        matches = filtered()
+        picked = sorted(selected_files, key=lambda path: str(path).casefold())
+        if len(picked) > 1:
+            event.app.exit(result=picked)
+        elif picked:
+            event.app.exit(result=picked[0])
+        elif matches:
+            event.app.exit(result=matches[selected[0]])
+
+    style = Style.from_dict(
+        {
+            "": "bg:#090b10 #e7e1d5",
+            "header": "bg:#131711",
+            "brand": "bold #f5f0e5 bg:#131711",
+            "brand.logo": "bold #e4c477 bg:#131711",
+            "header.path": "#89958d bg:#131711",
+            "search.frame": "bg:#111711",
+            "search": "#f5f0e5 bg:#111711",
+            "frame.border": "#334039",
+            "frame.label": "bold #b7a975 bg:#090b10",
+            "sidebar": "bg:#101510",
+            "category": "#b5b8aa bg:#101510",
+            "category.active": "bold #e4c477 bg:#282619",
+            "count": "#778277 bg:#101510",
+            "count.active": "bold #d2bd7b bg:#282619",
+            "file": "bg:#111510 #e5e4d9",
+            "file.selected": "bold bg:#34452f #fff6dc",
+            "path": "bg:#111510 #849184",
+            "path.selected": "bg:#34452f #c5d1b1",
+            "empty": "#929c8c",
+            "detail.label": "bold #b7a975",
+            "detail.name": "bold #f5f0e5",
+            "detail.value": "#bec6b5",
+            "detail.output": "bold #c8aa59",
+            "detail.note": "italic #89958d",
+            "muted": "#89958d",
+            "footer": "bg:#131711 #b5b8aa",
+            "footer.key": "bold #e4c477 bg:#131711",
+        }
+    )
+    group_frame = Frame(Window(groups_control, wrap_lines=False, style="class:sidebar"), title=" FILE TYPES ", width=Dimension(preferred=24, min=20))
+    file_window = Window(files_control, wrap_lines=False, style="")
+    files_frame = Frame(file_window, title=" FILES ", width=Dimension(weight=3, min=30))
+    details_frame = Frame(Window(details_control, wrap_lines=True), title=" DETAILS ", width=Dimension(preferred=34, min=26))
+    header = Window(
+        FormattedTextControl(
+            [
+                ("class:brand.logo", "  ⟦M303⟧  "),
+                ("class:brand", "M A R K 3 0 3"),
+                ("class:header.path", "\n     Search by filename · Ctrl+click or Ctrl+T to select multiple"),
+            ]
+        ),
+        height=2,
+        style="class:header",
+    )
+    footer = Window(
+        FormattedTextControl(
+            [
+                ("class:footer.key", "  TYPE "), ("class:footer", "filename search   "),
+                ("class:footer.key", "F2/F3 "), ("class:footer", "file type   "),
+                ("class:footer.key", "↑ ↓ "), ("class:footer", "select   "),
+                ("class:footer.key", "CTRL+CLICK / CTRL+T "), ("class:footer", "multi-select   "),
+                ("class:footer.key", "ENTER "), ("class:footer", "convert · multiple → ZIP   "),
+                ("class:footer.key", "ESC "), ("class:footer", "quit  "),
+            ]
+        ),
+        height=1,
+        style="class:footer",
+    )
+    body = HSplit(
+        [
+            header,
+            Frame(search, title=" ⌕  SEARCH FILES ", style="class:search.frame", height=3),
+            VSplit([group_frame, files_frame, details_frame], padding=1, padding_char="│", padding_style="class:frame.border"),
+            footer,
+        ],
+        padding=1,
+        padding_char="─",
+        padding_style="class:frame.border",
+    )
+
+    async def index_files() -> None:
+        try:
+            found = await asyncio.to_thread(_find_files, root)
+        except Exception:
+            indexing[0] = False
+            app.invalidate()
+            return
+        files.extend(found)
+        indexing[0] = False
+        app.invalidate()
+
+    app = Application(
+        layout=Layout(body, focused_element=search),
+        key_bindings=bindings,
+        style=style,
+        full_screen=True,
+        mouse_support=True,
+    )
+    return app.run(pre_run=lambda: app.create_background_task(index_files()))
+
+
+def _file_icon(suffix: str) -> str:
+    return {
+        ".pdf": "▤",
+        ".pptx": "◩",
+        ".docx": "▧",
+        ".xlsx": "▦",
+        ".xls": "▦",
+        ".html": "◇",
+        ".htm": "◇",
+        ".csv": "▦",
+        ".json": "{ }",
+        ".xml": "‹ ›",
+    }.get(suffix, "≡")
+
+
+def _group_icon(group: str) -> str:
+    return {
+        "PDF": "▤",
+        "Word": "▧",
+        "Excel": "▦",
+        "PowerPoint": "◩",
+        "Plain text": "≡",
+        "HTML": "◇",
+        "CSV": "▥",
+        "JSON": "{ }",
+        "XML": "‹›",
+    }.get(group, "▫")
+
+
+def _format_size(size: int) -> str:
+    units = ("B", "KB", "MB", "GB", "TB")
+    value = float(size)
+    for unit in units:
+        if value < 1024 or unit == units[-1]:
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+
+def _find_files(root: Path) -> list[Path]:
+    results: list[Path] = []
+    ignored_directories = {"node_modules", "__pycache__", "site-packages", "venv"}
+    for current, directories, filenames in os.walk(root, followlinks=False):
+        directories[:] = sorted(
+            name
+            for name in directories
+            if name.lower() not in ignored_directories
+            if not _is_hidden(Path(current) / name)
+            and not (Path(current) / name).is_symlink()
+        )
+        for name in filenames:
+            path = Path(current) / name
+            if path.suffix.lower() in EXTENSION_GROUP and not _is_hidden(path) and not path.is_symlink() and path.is_file():
+                results.append(path)
+    return sorted(results, key=lambda path: (EXTENSION_GROUP[path.suffix.lower()], str(path).casefold()))
+
+
+def _is_hidden(path: Path) -> bool:
+    if path.name.startswith("."):
+        return True
+    if os.name != "nt" and not hasattr(stat, "UF_HIDDEN"):
+        return False
+    try:
+        metadata = path.stat()
+    except OSError:
+        return False
+    if os.name == "nt":
+        return bool(getattr(metadata, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0x2))
+    return bool(getattr(metadata, "st_flags", 0) & getattr(stat, "UF_HIDDEN", 0))
