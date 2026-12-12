@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/codewarrior303/mark303"><img src="https://img.shields.io/github/stars/codewarrior303/mark303?style=flat-square&label=GitHub%20stars&color=e4c477" alt="GitHub stars"></a>
-  <a href="https://pypi.org/project/mark303/"><img src="https://img.shields.io/pypi/v/mark303?style=flat-square&label=PyPI&color=6f9e83" alt="Mark303 PyPI version"></a>
+  <a href="https://pypi.org/project/mark303/"><img src="https://img.shields.io/github/v/release/codewarrior303/mark303?style=flat-square&label=PyPI&color=6f9e83" alt="Mark303 PyPI version"></a>
   <a href="https://www.npmjs.com/package/mark303"><img src="https://img.shields.io/npm/v/mark303?style=flat-square&label=npm&color=c6a86a" alt="Mark303 npm version"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-7287a3?style=flat-square" alt="Available for Windows, macOS, and Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b949e?style=flat-square" alt="MIT License"></a>
@@ -134,8 +134,6 @@ Connect Mark303 to **Claude Desktop**, **Cursor**, **Codex**, **Antigravity**, o
   }
 }
 ```
-
-- **Remote MCP (Claude Web / Custom Connectors)**: `https://mark303.onrender.com/mcp`
 
 ## Uninstall
 
