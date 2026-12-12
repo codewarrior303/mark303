@@ -1,0 +1,9 @@
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+mark303/dist
+mark303/build
+.DS_Store
