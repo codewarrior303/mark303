@@ -95,8 +95,28 @@ def _html_to_markdown(source: str) -> str:
     return markdownify(source, heading_style="ATX").strip()
 
 
+_RAPID_OCR: Any = None
+
+
+def _get_rapid_ocr() -> Any:
+    global _RAPID_OCR
+    if _RAPID_OCR is None:
+        from rapidocr_onnxruntime import RapidOCR
+
+        _RAPID_OCR = RapidOCR()
+    return _RAPID_OCR
+
+
 def _ocr_image_bytes(image_bytes: bytes) -> str:
-    """Run Tesseract OCR on raw image bytes if tesseract is installed."""
+    """Run RapidOCR (with Tesseract fallback) on raw image bytes."""
+    try:
+        ocr = _get_rapid_ocr()
+        result, _ = ocr(image_bytes)
+        if result:
+            return "\n".join(item[1].strip() for item in result if len(item) >= 2 and item[1].strip())
+    except Exception:
+        pass
+
     tesseract = shutil.which("tesseract")
     if not tesseract:
         return ""
