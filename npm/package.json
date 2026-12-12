@@ -1,6 +1,6 @@
 {
   "name": "mark303",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Convert PDF, Word, Excel, PowerPoint, and text files into clean, token-efficient Markdown with built-in offline OCR.",
   "type": "module",
   "main": "./index.js",

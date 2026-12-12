@@ -48,12 +48,3 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-
-      - name: Update Docker Hub description
-        uses: peter-evans/dockerhub-description@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: codewarrior303/mark303
-          short-description: Convert PDF, Word, Excel, PowerPoint, and text files into clean Markdown with built-in offline OCR.
-          readme-filepath: ./README.md
