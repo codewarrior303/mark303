@@ -32,7 +32,23 @@
 
 > **Offline OCR Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime`, with automatic Tesseract fallback) to scan embedded images and scanned PDF pages—100% offline with low memory usage, deduplicating repeated text and filtering diagram noise for clean, token-efficient Markdown.
 
-## Install
+## Install CLI (Recommended)
+
+Python does not need to be installed first. Mark303's installer sets up the required runtime and dependencies automatically.
+
+### Windows Command Prompt
+
+```cmd
+curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/install.cmd --output "%TEMP%\mark303-install.cmd" && call "%TEMP%\mark303-install.cmd"
+```
+
+### macOS or Linux
+
+```bash
+set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh
+```
+
+## Install Packages (For Developers)
 
 ### Python (PyPI)
 
@@ -54,20 +70,6 @@ npx mark303
 docker pull codewarrior303/mark303:latest
 # or via GitHub Container Registry:
 docker pull ghcr.io/codewarrior303/mark303:latest
-```
-
-### Standalone Installers (No Python required)
-
-#### Windows Command Prompt
-
-```cmd
-curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/install.cmd --output "%TEMP%\mark303-install.cmd" && call "%TEMP%\mark303-install.cmd"
-```
-
-#### macOS or Linux
-
-```bash
-set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh
 ```
 
 ## Use Mark303
