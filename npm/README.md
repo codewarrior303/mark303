@@ -50,13 +50,13 @@ set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/m
 
 ## Install Packages (For Developers)
 
-### Python (PyPI)
+### Python ([PyPI](https://pypi.org/project/mark303/))
 
 ```sh
 pip install mark303
 ```
 
-### Node.js / npx
+### Node.js / npx ([npm](https://www.npmjs.com/package/mark303))
 
 ```sh
 npm install mark303
@@ -64,7 +64,7 @@ npm install mark303
 npx mark303
 ```
 
-### Docker
+### Docker ([Docker Hub](https://hub.docker.com/r/codewarrior303/mark303))
 
 ```sh
 docker pull codewarrior303/mark303:latest
