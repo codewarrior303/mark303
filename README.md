@@ -123,7 +123,7 @@ await convertFile("lecture.pdf", "lecture.md");
 
 ### MCP Server (For AI Agents)
 
-Connect Mark303 to **Claude Desktop**, **Cursor**, **Antigravity**, or **VS Code** so your AI agent can automatically convert documents, images, and audio into token-efficient Markdown:
+Connect Mark303 to **Claude Desktop**, **Cursor**, **Codex**, **Antigravity**, or **VS Code** so your AI agent can automatically convert documents, images, and audio into token-efficient Markdown:
 
 ```json
 {
@@ -134,6 +134,8 @@ Connect Mark303 to **Claude Desktop**, **Cursor**, **Antigravity**, or **VS Code
   }
 }
 ```
+
+- **Remote MCP (Claude Web / Custom Connectors)**: `https://mark303.onrender.com/mcp`
 
 ## Uninstall
 
