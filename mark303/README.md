@@ -104,8 +104,10 @@ docker pull codewarrior303/mark303:latest
 ```python
 from mark303 import Mark303
 
-result = Mark303().convert("lecture.pdf")
-print(result.text_content)
+md = Mark303()
+print(md.convert("lecture.pdf").text_content)   # Document + OCR
+print(md.convert("photo.jpg").text_content)     # Image EXIF + OCR
+print(md.convert("voice.mp3").text_content)     # Audio metadata + Transcript
 ```
 
 ### Node.js / TypeScript API
@@ -113,7 +115,9 @@ print(result.text_content)
 ```js
 import { convertToMarkdown, convertFile } from "mark303";
 
-const markdown = await convertToMarkdown("lecture.pdf");
+const docMd = await convertToMarkdown("lecture.pdf");   // Document + OCR
+const imgMd = await convertToMarkdown("photo.jpg");     // Image EXIF + OCR
+const audMd = await convertToMarkdown("voice.mp3");     // Audio metadata + Transcript
 await convertFile("lecture.pdf", "lecture.md");
 ```
 
