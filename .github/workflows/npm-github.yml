@@ -1,11 +1,6 @@
 name: Publish npm to GitHub Packages
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "npm/**"
-      - ".github/workflows/npm-github.yml"
   release:
     types: [published]
 
