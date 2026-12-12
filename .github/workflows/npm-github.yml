@@ -1,0 +1,35 @@
+name: Publish npm to GitHub Packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "npm/**"
+      - ".github/workflows/npm-github.yml"
+  release:
+    types: [published]
+
+jobs:
+  publish-gpr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://npm.pkg.github.com"
+
+      - name: Set scoped package name for GitHub Packages
+        working-directory: npm
+        run: node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.name='@codewarrior303/mark303';fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
+
+      - name: Publish to GitHub Packages
+        working-directory: npm
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
