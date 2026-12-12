@@ -1,0 +1,40 @@
+{
+  "name": "mark303",
+  "version": "1.0.4",
+  "description": "Convert PDF, Word, Excel, PowerPoint, and text files into clean, token-efficient Markdown with built-in offline OCR.",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "bin": {
+    "mark303": "./bin/mark303.js",
+    "m303": "./bin/mark303.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "bin/",
+    "README.md"
+  ],
+  "keywords": [
+    "markdown",
+    "pdf-to-markdown",
+    "ocr",
+    "docx",
+    "pptx",
+    "xlsx",
+    "llm",
+    "rag",
+    "cli",
+    "mark303"
+  ],
+  "author": "Ahnaf Shahriar Abir",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codewarrior303/mark303.git"
+  },
+  "homepage": "https://github.com/codewarrior303/mark303#readme",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
