@@ -121,6 +121,20 @@ const audMd = await convertToMarkdown("voice.mp3");     // Audio metadata + Tran
 await convertFile("lecture.pdf", "lecture.md");
 ```
 
+### MCP Server (For AI Agents)
+
+Connect Mark303 to **Claude Desktop**, **Cursor**, **Antigravity**, or **VS Code** so your AI agent can automatically convert documents, images, and audio into token-efficient Markdown:
+
+```json
+{
+  "mcpServers": {
+    "mark303": {
+      "command": "m303-mcp"
+    }
+  }
+}
+```
+
 ## Uninstall
 
 ### Windows Command Prompt

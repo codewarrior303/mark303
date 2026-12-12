@@ -7,7 +7,8 @@
   "types": "./index.d.ts",
   "bin": {
     "mark303": "./bin/mark303.js",
-    "m303": "./bin/mark303.js"
+    "m303": "./bin/mark303.js",
+    "m303-mcp": "./bin/mark303-mcp.js"
   },
   "files": [
     "index.js",

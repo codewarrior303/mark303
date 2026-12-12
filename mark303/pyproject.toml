@@ -35,6 +35,7 @@ dependencies = [
   "prompt-toolkit>=3.0.50,<4",
   "rapidocr-onnxruntime",
   "faster-whisper",
+  "mcp",
 ]
 
 [project.urls]
@@ -43,6 +44,7 @@ Source = "https://github.com/codewarrior303/mark303"
 
 [project.scripts]
 m303 = "mark303.main:main"
+m303-mcp = "mark303.mcp_server:main"
 
 [tool.setuptools]
 package-dir = { mark303 = "src" }
