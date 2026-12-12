@@ -5,6 +5,8 @@ import io
 import json
 import shutil
 import subprocess
+import tempfile
+import wave
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,6 +56,8 @@ class Mark303:
             return _excel_to_markdown(content, suffix)
         if suffix in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}:
             return _image_to_markdown(content)
+        if suffix in {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".webm"}:
+            return _audio_to_markdown(content, suffix)
         supported = ".pdf, .pptx, .docx, .xlsx, .xls, .html, .htm, .csv, .json, .xml, .txt"
         raise ValueError(f"Unsupported file type '{suffix or '(no extension)'}'. Supported types: {supported}.")
 
@@ -185,6 +189,50 @@ def _clean_ocr_text(ocr_text: str, existing_text: str = "") -> str:
         existing_lines.add(line.casefold())
         cleaned.append(line)
     return "\n".join(cleaned)
+
+
+_WHISPER_MODEL: Any = None
+
+
+def _get_whisper_model() -> Any:
+    global _WHISPER_MODEL
+    if _WHISPER_MODEL is None:
+        from faster_whisper import WhisperModel
+
+        _WHISPER_MODEL = WhisperModel("tiny", device="cpu", compute_type="int8")
+    return _WHISPER_MODEL
+
+
+def _audio_to_markdown(content: bytes, suffix: str) -> str:
+    """Extract audio metadata and offline speech transcription into Markdown."""
+    sections: list[str] = []
+    meta_lines = [f"- **Format:** {suffix.lstrip('.').upper()} ({len(content) / 1024:.1f} KB)"]
+    if suffix == ".wav":
+        try:
+            with wave.open(io.BytesIO(content), "rb") as wf:
+                frames = wf.getnframes()
+                rate = wf.getframerate()
+                duration = frames / float(rate) if rate else 0.0
+                meta_lines.append(f"- **Duration:** {duration:.1f}s")
+                meta_lines.append(f"- **Sample Rate:** {rate} Hz")
+                meta_lines.append(f"- **Channels:** {wf.getnchannels()}")
+        except Exception:
+            pass
+    sections.append("## Audio Metadata\n\n" + "\n".join(meta_lines))
+
+    try:
+        model = _get_whisper_model()
+        with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
+            tmp.write(content)
+            tmp.flush()
+            segments, _ = model.transcribe(tmp.name, beam_size=1)
+            transcript = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+        if transcript:
+            sections.append(f"## Transcript\n\n{transcript}")
+    except Exception:
+        pass
+
+    return "\n\n".join(sections)
 
 
 def _image_to_markdown(content: bytes) -> str:
