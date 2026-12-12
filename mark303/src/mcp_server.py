@@ -1,10 +1,16 @@
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+import os
+import sys
+
+try:
+    from mcp.server.mcpserver import MCPServer
+except ImportError:
+    from mcp.server.fastmcp import FastMCP as MCPServer
 
 from .converter import Mark303
 
-mcp = FastMCP("mark303")
+mcp = MCPServer("mark303")
 
 
 @mcp.tool()
@@ -14,7 +20,11 @@ def convert_to_markdown(file_path: str) -> str:
 
 
 def main() -> None:
-    mcp.run()
+    if "--http" in sys.argv:
+        port = int(os.environ.get("PORT", "8000"))
+        mcp.run(transport="streamable-http", host="0.0.0.0", port=port)
+    else:
+        mcp.run()
 
 
 if __name__ == "__main__":
