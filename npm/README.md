@@ -48,29 +48,7 @@ curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark
 set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh
 ```
 
-## Install Packages (For Developers)
-
-### Python ([PyPI](https://pypi.org/project/mark303/))
-
-```sh
-pip install mark303
-```
-
-### Node.js / npx ([npm](https://www.npmjs.com/package/mark303))
-
-```sh
-npm install mark303
-```
-
-### Docker ([Docker Hub](https://hub.docker.com/r/codewarrior303/mark303))
-
-```sh
-docker pull codewarrior303/mark303:latest
-```
-
 ## Use Mark303
-
-### 1. Terminal UI
 
 Run `m303` in any folder to launch the interactive file picker:
 
@@ -92,7 +70,38 @@ m303 report.pdf
 | Convert selected file(s) | `Enter` |
 | Close the picker | `Esc` |
 
-### 2. Python API
+### Output folders
+
+- **One file:** saved directly in `Documents/Mark303/<Type>/`, for example `Documents/Mark303/Excel/report.md`.
+- **Multiple files:** saved as `Documents/Mark303/ZIP/Mark303 - YYYY-MM-DD.zip`. Extracting it creates one dated folder containing all selected Markdown files directly.
+
+## Install Packages (For Developers)
+
+### Python ([PyPI](https://pypi.org/project/mark303/))
+
+```sh
+pip install mark303
+```
+
+### Node.js / npx ([npm](https://www.npmjs.com/package/mark303))
+
+```sh
+npm install mark303
+# or run directly without installing:
+npx mark303
+```
+
+### Docker ([Docker Hub](https://hub.docker.com/r/codewarrior303/mark303) · [GitHub Packages](https://github.com/codewarrior303/mark303/pkgs/container/mark303))
+
+```sh
+docker pull codewarrior303/mark303:latest
+# or via GitHub Container Registry:
+docker pull ghcr.io/codewarrior303/mark303:latest
+```
+
+## Use Packages
+
+### Python API
 
 ```python
 from mark303 import Mark303
@@ -101,7 +110,7 @@ result = Mark303().convert("lecture.pdf")
 print(result.text_content)
 ```
 
-### 3. Node.js / TypeScript API
+### Node.js / TypeScript API
 
 ```js
 import { convertToMarkdown, convertFile } from "mark303";
@@ -109,11 +118,6 @@ import { convertToMarkdown, convertFile } from "mark303";
 const markdown = await convertToMarkdown("lecture.pdf");
 await convertFile("lecture.pdf", "lecture.md");
 ```
-
-### Output folders
-
-- **One file:** saved directly in `Documents/Mark303/<Type>/`, for example `Documents/Mark303/Excel/report.md`.
-- **Multiple files:** saved as `Documents/Mark303/ZIP/Mark303 - YYYY-MM-DD.zip`. Extracting it creates one dated folder containing all selected Markdown files directly.
 
 ## Uninstall
 
