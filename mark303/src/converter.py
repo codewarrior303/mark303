@@ -52,6 +52,8 @@ class Mark303:
             return _pptx_to_markdown(content)
         if suffix in {".xlsx", ".xls"}:
             return _excel_to_markdown(content, suffix)
+        if suffix in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}:
+            return _image_to_markdown(content)
         supported = ".pdf, .pptx, .docx, .xlsx, .xls, .html, .htm, .csv, .json, .xml, .txt"
         raise ValueError(f"Unsupported file type '{suffix or '(no extension)'}'. Supported types: {supported}.")
 
@@ -183,6 +185,32 @@ def _clean_ocr_text(ocr_text: str, existing_text: str = "") -> str:
         existing_lines.add(line.casefold())
         cleaned.append(line)
     return "\n".join(cleaned)
+
+
+def _image_to_markdown(content: bytes) -> str:
+    """Extract EXIF metadata and offline OCR text from an image into Markdown."""
+    sections: list[str] = []
+    try:
+        from PIL import ExifTags, Image
+
+        with Image.open(io.BytesIO(content)) as img:
+            meta_lines = [f"- **Format:** {img.format or 'Image'} ({img.width}x{img.height})"]
+            exif = img.getexif()
+            if exif:
+                for tag_id in (271, 272, 306):  # Make, Model, DateTime
+                    val = exif.get(tag_id)
+                    if val:
+                        tag_name = ExifTags.TAGS.get(tag_id, str(tag_id))
+                        meta_lines.append(f"- **{tag_name}:** {val}")
+            sections.append("## Image Metadata\n\n" + "\n".join(meta_lines))
+    except Exception:
+        pass
+
+    ocr_text = _clean_ocr_text(_ocr_image_bytes(content))
+    if ocr_text:
+        sections.append(f"## Extracted Text (OCR)\n\n{ocr_text}")
+
+    return "\n\n".join(sections)
 
 
 def _pdf_to_markdown(content: bytes) -> str:

@@ -97,6 +97,8 @@ docker pull codewarrior303/mark303:latest
 
 ## Use Packages
 
+> **Image Support (Packages):** Both Python and Node.js APIs also accept direct image files (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tiff`), extracting EXIF metadata and offline OCR text into token-efficient Markdown for AI/RAG pipelines.
+
 ### Python API
 
 ```python
