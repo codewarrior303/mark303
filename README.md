@@ -89,7 +89,7 @@ pip install mark303
 npm install mark303
 ```
 
-### Docker ([Docker Hub](https://hub.docker.com/r/codewarrior303/mark303) · [GitHub Packages](https://github.com/codewarrior303/mark303/pkgs/container/mark303))
+### Docker ([Docker Hub](https://hub.docker.com/r/codewarrior303/mark303))
 
 ```sh
 docker pull codewarrior303/mark303:latest
