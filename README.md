@@ -87,16 +87,12 @@ pip install mark303
 
 ```sh
 npm install mark303
-# or run directly without installing:
-npx mark303
 ```
 
 ### Docker ([Docker Hub](https://hub.docker.com/r/codewarrior303/mark303) · [GitHub Packages](https://github.com/codewarrior303/mark303/pkgs/container/mark303))
 
 ```sh
 docker pull codewarrior303/mark303:latest
-# or via GitHub Container Registry:
-docker pull ghcr.io/codewarrior303/mark303:latest
 ```
 
 ## Use Packages
