@@ -2,17 +2,19 @@
 
 # ⟦M303⟧ M A R K 3 0 3
 
-### Convert documents into Markdown. Find files, select, and convert—all from your terminal.
+### Convert documents into clean, token-efficient Markdown—right from your terminal, Python, or Node.js.
 
 <p>
-  <a href="https://pypi.org/project/mark303/"><img src="https://img.shields.io/pypi/v/mark303?style=flat-square&label=version&color=6f9e83" alt="Mark303 PyPI version"></a>
+  <a href="https://github.com/codewarrior303/mark303"><img src="https://img.shields.io/github/stars/codewarrior303/mark303?style=flat-square&label=GitHub%20stars&color=e4c477" alt="GitHub stars"></a>
+  <a href="https://pypi.org/project/mark303/"><img src="https://img.shields.io/pypi/v/mark303?style=flat-square&label=PyPI&color=6f9e83" alt="Mark303 PyPI version"></a>
+  <a href="https://www.npmjs.com/package/mark303"><img src="https://img.shields.io/npm/v/mark303?style=flat-square&label=npm&color=c6a86a" alt="Mark303 npm version"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-7287a3?style=flat-square" alt="Available for Windows, macOS, and Linux">
-  <img src="https://img.shields.io/badge/install-from%20GitHub-c6a86a?style=flat-square" alt="Install from GitHub">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b949e?style=flat-square" alt="MIT License"></a>
 </p>
 
 </div>
 
-Mark303 converts common document and text files into Markdown. Its terminal file picker searches your current folder and helps you convert one file or bundle multiple files together.
+**Mark303** converts documents, spreadsheets, slides, and scanned files into clean, LLM-ready Markdown. It comes with a responsive interactive terminal UI (`m303`), built-in **100% offline OCR**, and native libraries for **Python** and **Node.js / TypeScript**.
 
 ## Supported inputs
 
@@ -28,22 +30,41 @@ Mark303 converts common document and text files into Markdown. Its terminal file
 | JSON | `.json` |
 | XML | `.xml` |
 
+> **Offline OCR Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime`, with automatic Tesseract fallback) to scan embedded images and scanned PDF pages—100% offline with low memory usage, deduplicating repeated text and filtering diagram noise for clean, token-efficient Markdown.
 
 ## Install
 
-Python does not need to be installed first. Mark303's installer sets up the required Python runtime and dependencies. Internet access is required.
+### Python (PyPI)
 
-### Windows Command Prompt
+```sh
+pip install mark303
+```
 
-Run this in **Command Prompt**:
+### Node.js / npx
+
+```sh
+npm install mark303
+# or run directly without installing:
+npx mark303
+```
+
+### Docker
+
+```sh
+docker pull codewarrior303/mark303:latest
+# or via GitHub Container Registry:
+docker pull ghcr.io/codewarrior303/mark303:latest
+```
+
+### Standalone Installers (No Python required)
+
+#### Windows Command Prompt
 
 ```cmd
 curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/install.cmd --output "%TEMP%\mark303-install.cmd" && call "%TEMP%\mark303-install.cmd"
 ```
 
-### macOS or Linux
-
-Run this in a Bash or Zsh terminal:
+#### macOS or Linux
 
 ```bash
 set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh
@@ -51,13 +72,19 @@ set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/m
 
 ## Use Mark303
 
-Open a new terminal after installation, then run:
+### 1. Terminal UI
+
+Run `m303` in any folder to launch the interactive file picker:
 
 ```sh
 m303
 ```
 
-The file picker searches from your current folder and skips hidden files and folders. Type part of a filename to filter the list.
+Or convert a single file directly:
+
+```sh
+m303 report.pdf
+```
 
 | Action | Control |
 | --- | --- |
@@ -67,45 +94,28 @@ The file picker searches from your current folder and skips hidden files and fol
 | Convert selected file(s) | `Enter` |
 | Close the picker | `Esc` |
 
+### 2. Python API
+
+```python
+from mark303 import Mark303
+
+result = Mark303().convert("lecture.pdf")
+print(result.text_content)
+```
+
+### 3. Node.js / TypeScript API
+
+```js
+import { convertToMarkdown, convertFile } from "mark303";
+
+const markdown = await convertToMarkdown("lecture.pdf");
+await convertFile("lecture.pdf", "lecture.md");
+```
+
 ### Output folders
 
-During installation, Mark303 creates `Documents/Mark303` and all output folders inside it:
-
-```text
-Documents/Mark303/
-├── PDF/
-├── Word/
-├── Excel/
-├── PowerPoint/
-├── Plain text/
-├── HTML/
-├── CSV/
-├── JSON/
-├── XML/
-└── ZIP/
-```
-
-If Mark303 was installed before these folders were added, run the install command again. It reuses `Documents/Mark303` and creates any missing folders.
-
-### Where converted files go
-
-- **One file:** saved directly in its type folder, for example `Documents/Mark303/Excel/report.md`. Mark303 does not create a `Downloads` subfolder.
-- **Multiple files:** saved as `Documents/Mark303/ZIP/Mark303 - YYYY-MM-DD.zip`. Extracting it creates one dated folder containing all selected Markdown files directly, with no extra type or source folders.
-
-If two converted files have the same name, Mark303 adds a number to the new Markdown filename so it does not overwrite the earlier file.
-
-```text
-After extracting Mark303 - YYYY-MM-DD.zip:
-Mark303 - YYYY-MM-DD/
-├── report.md
-└── notes.md
-```
-
-You can also convert a file directly:
-
-```sh
-m303 report.pdf
-```
+- **One file:** saved directly in `Documents/Mark303/<Type>/`, for example `Documents/Mark303/Excel/report.md`.
+- **Multiple files:** saved as `Documents/Mark303/ZIP/Mark303 - YYYY-MM-DD.zip`. Extracting it creates one dated folder containing all selected Markdown files directly.
 
 ## Uninstall
 
@@ -118,7 +128,9 @@ curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark
 ### macOS or Linux
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh -s -- --uninstall
+set -o pipefail && curl -LsSf https://raw.githubusercontent.com/codewarrior303/mark303/main/install.sh | sh -s -- --uninstall
 ```
 
-Uninstall removes Mark303 and its `m303` command setup. Converted files in `Documents/Mark303` are kept. Restart the terminal to refresh its commands.
+## License
+
+MIT © [Ahnaf Shahriar Abir](https://github.com/codewarrior303)
