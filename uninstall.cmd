@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul 2>&1
 setlocal
 
 set "REG_KEY=HKCU\Software\Microsoft\Command Processor"

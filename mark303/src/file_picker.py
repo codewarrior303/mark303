@@ -409,8 +409,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
     details_window = Window(details_control, wrap_lines=False)
     details_frame = Frame(details_window, title=" DETAILS ", width=Dimension(weight=2, min=24))
     def render_header() -> FormattedText:
-        logo = "⟦M303⟧  "
-        brand = "ＭＡＲＫ３０３"
+        logo = "[M303]  "
+        brand = "M A R K 3 0 3"
         total_w = get_cwidth(logo) + get_cwidth(brand)
         cols = terminal_columns()
         rows = terminal_rows()

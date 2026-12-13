@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul 2>&1
 setlocal DisableDelayedExpansion
 
 set "REG_KEY=HKCU\Software\Microsoft\Command Processor"
@@ -105,6 +106,7 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if exist "%INSTALL_DIR%\mdinit.cmd" del "%INSTALL_DIR%\mdinit.cmd"
 set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
 > "%INIT_FILE%" echo @echo off
+chcp 65001 >nul 2>&1
 set "INIT_SHORT="
 for %%I in ("%INIT_FILE%") do set "INIT_SHORT=%%~sI"
 echo(%INIT_SHORT%| findstr " " >nul
