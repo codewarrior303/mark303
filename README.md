@@ -123,7 +123,7 @@ await convertFile("lecture.pdf", "lecture.md");
 
 ### MCP Server (For AI Agents)
 
-Connect Mark303 to **Claude Desktop**, **Cursor**, **Codex**, **Antigravity**, or **VS Code** so your AI agent can automatically convert documents, images, and audio into token-efficient Markdown:
+Connect Mark303 to **Claude code**, **Cursor**, **Codex**, **Antigravity**, or **VS Code** so your AI agent can automatically convert documents, images, and audio into token-efficient Markdown:
 
 ```json
 {
