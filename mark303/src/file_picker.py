@@ -125,7 +125,8 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             pad_line = f"{' ' * sidebar_width}\n"
             entries.append((category_style, pad_line, handler))
             entries.append((category_style, title, handler))
-            entries.append((count_style, f"{' ' * gap}{count_text}", handler))
+            entries.append((category_style, " " * gap, handler))
+            entries.append((count_style, count_text, handler))
             entries.append((category_style, f"{' ' * max(right_inset, sidebar_width - row_width)}\n", handler))
             entries.append((category_style, pad_line, handler))
             if option_index < len(options) - 1:
