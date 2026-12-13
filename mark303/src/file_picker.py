@@ -208,7 +208,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 [
                     ("class:empty", "\n" * top_pad),
                     center_line("⌕  No matching files", "class:detail.label"),
-                    center_line("──────────────────────", "class:file.divider"),
+                    center_line("──────────────────────", "class:frame.border"),
                     center_line("Try a different search or file group.", "class:muted"),
                 ]
             )
@@ -287,7 +287,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 [
                     ("class:muted", "\n" * top_pad),
                     center_detail(title, "class:detail.label"),
-                    center_detail("────────────────────", "class:file.divider"),
+                    center_detail("────────────────────", "class:frame.border"),
                     center_detail(subtitle, "class:muted"),
                 ]
             )
@@ -460,7 +460,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             ("class:footer.key", "ENTER "), ("class:footer", "convert  "),
             ("class:footer.key", "ESC "), ("class:footer", "quit"),
         ]
-        credit = "Develop by Ahnaf Shahriar Abir"
+        credit = "Developed by Ahnaf Shahriar Abir"
 
         def align_credit(parts: list[tuple[str, str]]) -> FormattedText | None:
             content_width = sum(get_cwidth(text) for _, text in parts)
