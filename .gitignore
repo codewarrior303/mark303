@@ -168,3 +168,6 @@ src/.DS_Store
 .cursorrules
 
 *.pdf binary
+
+.mcp.json
+.vscode/
