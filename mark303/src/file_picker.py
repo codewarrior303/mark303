@@ -93,6 +93,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
         selected[0] = 0
         if file_window is not None:
             file_window.vertical_scroll = 0
+        get_app().renderer.clear()
 
     def render_groups() -> FormattedText:
         counts: dict[str, int] = defaultdict(int)
@@ -141,6 +142,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 selected_files.clear()
                 if file_window is not None:
                     file_window.vertical_scroll = 0
+                get_app().renderer.clear()
                 get_app().invalidate()
             elif mouse_event.event_type == MouseEventType.SCROLL_DOWN:
                 move_group(1)
