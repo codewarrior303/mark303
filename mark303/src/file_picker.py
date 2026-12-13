@@ -590,7 +590,7 @@ def _file_icon(suffix: str) -> str:
         ".csv": "▦",
         ".json": "{ }",
         ".xml": "‹ ›",
-    }.get(suffix, "≡")
+    }.get(suffix, "☰")
 
 
 def _group_icon(group: str) -> str:
