@@ -260,7 +260,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             lines.append((path_style, f"{' ' * window_width}\n", click))
             if not compact_rows and offset < len(visible) - 1:
                 divider_width = max(4, window_width - item_indent - 2)
-                lines.append(("class:file.divider", f"{indent}{'─' * divider_width}\n"))
+                lines.append(("class:file.divider", f"{indent}{'─' * divider_width}  \n"))
         return FormattedText(lines)
 
     def render_details() -> FormattedText:
