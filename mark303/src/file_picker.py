@@ -115,7 +115,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
             title = f"  {'›' if active else ' '} {icon}  {label}"
             title_width = get_cwidth(title)
             count_text = str(count)
-            right_inset = 4
+            right_inset = 5
             rule_width = max(4, sidebar_width - 8)
             rule_indent = max(1, (sidebar_width - rule_width) // 2)
             category_style = "class:category.active" if active else "class:category"
@@ -525,7 +525,7 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                     ConditionalContainer(details_frame, Condition(lambda: terminal_columns() >= 112 and terminal_rows() >= 22)),
                 ],
                 padding=0,
-                padding_char="│",
+                padding_char="",
                 padding_style="class:frame.border",
             ),
             footer,
