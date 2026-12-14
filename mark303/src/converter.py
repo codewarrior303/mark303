@@ -103,6 +103,7 @@ def _html_to_markdown(source: str) -> str:
 
 
 _RAPID_OCR: Any = None
+_LATEX_OCR: Any = None
 
 
 def _get_rapid_ocr() -> Any:
@@ -112,6 +113,30 @@ def _get_rapid_ocr() -> Any:
 
         _RAPID_OCR = RapidOCR()
     return _RAPID_OCR
+
+
+def _get_latex_ocr() -> Any | None:
+    global _LATEX_OCR
+    if _LATEX_OCR is None:
+        try:
+            from rapid_latex_ocr import LaTeXOCR
+
+            _LATEX_OCR = LaTeXOCR()
+        except Exception:
+            return None
+    return _LATEX_OCR
+
+
+def _ocr_math_latex(image_bytes: bytes) -> str:
+    """Run optional RapidLaTeXOCR on a formula/equation image if available."""
+    model = _get_latex_ocr()
+    if model is None:
+        return ""
+    try:
+        res, _ = model(image_bytes)
+        return res.strip() if isinstance(res, str) else ""
+    except Exception:
+        return ""
 
 
 def _ocr_image_boxes(image_bytes: bytes) -> list[tuple[list[Any], str]]:
@@ -204,13 +229,22 @@ def _ocr_zip_media(content: bytes, media_prefix: str) -> str:
     return "\n\n".join(texts)
 
 
+def _enhance_pil_for_ocr(pil_image: Any) -> bytes:
+    """Convert PIL image to sharpened high-contrast grayscale PNG bytes for OCR."""
+    from PIL import ImageEnhance, ImageOps
+
+    gray = ImageOps.grayscale(pil_image)
+    contrasted = ImageEnhance.Contrast(gray).enhance(1.5)
+    buf = io.BytesIO()
+    contrasted.save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def _ocr_page_image_with_layout(page: Any) -> tuple[str, str | None]:
     """Run RapidOCR/Tesseract on a rendered pdfplumber page and return text + 2D grid."""
     try:
-        pil_image = page.to_image(resolution=200).original
-        buf = io.BytesIO()
-        pil_image.save(buf, format="PNG")
-        img_bytes = buf.getvalue()
+        pil_image = page.to_image(resolution=300).original
+        img_bytes = _enhance_pil_for_ocr(pil_image)
         boxes = _ocr_image_boxes(img_bytes)
         if boxes:
             flat = "\n".join(text for _, text in boxes)
@@ -399,6 +433,12 @@ def _image_to_markdown(content: bytes) -> str:
     ocr_text = _clean_ocr_text(_ocr_image_bytes(content))
     if ocr_text:
         sections.append(f"## Extracted Text (OCR)\n\n{ocr_text}")
+
+    # Run optional LaTeX math OCR when standard OCR output is short/sparse
+    if len(ocr_text) < 40:
+        latex = _ocr_math_latex(content)
+        if latex:
+            sections.append(f"## Formula (LaTeX)\n\n$$\n{latex}\n$$")
 
     return "\n\n".join(sections)
 
