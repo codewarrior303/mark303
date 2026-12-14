@@ -136,6 +136,16 @@ if not exist "%OUTPUT_DIR%\Plain text" (
     mkdir "%OUTPUT_DIR%\Plain text"
     if errorlevel 1 goto :fail
 )
+where tesseract >nul 2>&1
+if errorlevel 1 (
+    if not exist "%ProgramFiles%\Tesseract-OCR\tesseract.exe" (
+        where winget >nul 2>&1
+        if not errorlevel 1 (
+            echo   ◆ 05  Install Tesseract OCR for Bangla ^& multilingual PDFs
+            winget install -e --id UB-Mannheim.TesseractOCR --accept-source-agreements --accept-package-agreements --silent >nul 2>&1
+        )
+    )
+)
 echo   ✓  Installing Mark303 and dependencies
 echo.
 echo   ================================================

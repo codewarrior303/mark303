@@ -216,6 +216,23 @@ for folder in PDF Word Excel PowerPoint 'Plain text' HTML CSV JSON XML ZIP; do
     mkdir -p "$output_dir/$folder"
 done
 
+if ! command -v tesseract >/dev/null 2>&1; then
+    show_step '05' 'Install Tesseract OCR for Bangla & multilingual PDFs'
+    if command -v brew >/dev/null 2>&1; then
+        brew install tesseract tesseract-lang >/dev/null 2>&1 || true
+    elif command -v apt-get >/dev/null 2>&1; then
+        if [ "$(id -u)" -eq 0 ]; then
+            apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq tesseract-ocr tesseract-ocr-ben >/dev/null 2>&1 || true
+        elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+            sudo apt-get update -qq >/dev/null 2>&1 && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ben >/dev/null 2>&1 || true
+        fi
+    elif command -v dnf >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        sudo dnf install -y -q tesseract tesseract-langpack-ben >/dev/null 2>&1 || true
+    elif command -v pacman >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        sudo pacman -Sy --noconfirm tesseract tesseract-data-ben >/dev/null 2>&1 || true
+    fi
+fi
+
 printf '%s  ✓  Installing Mark303 and dependencies%s\n' "$success" "$reset"
 printf '\n%s  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n' "$success" "$reset"
 status='MARK303 IS READY'

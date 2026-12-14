@@ -197,12 +197,27 @@ def _render_ocr_spatial_grid(
 _TESSERACT_LANGS: set[str] | None = None
 
 
+def _find_tesseract() -> str | None:
+    """Locate tesseract executable on PATH or default Windows install location."""
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    if os.name == "nt":
+        for candidate in (
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR" / "tesseract.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
+        ):
+            if candidate.exists():
+                return str(candidate)
+    return None
+
+
 def _get_tesseract_langs() -> set[str]:
     """Return cached set of installed Tesseract language packs."""
     global _TESSERACT_LANGS
     if _TESSERACT_LANGS is not None:
         return _TESSERACT_LANGS
-    tesseract = shutil.which("tesseract")
+    tesseract = _find_tesseract()
     if not tesseract:
         _TESSERACT_LANGS = set()
         return _TESSERACT_LANGS
@@ -222,15 +237,43 @@ def _get_tesseract_langs() -> set[str]:
     return _TESSERACT_LANGS
 
 
+def _ensure_tessdata_dir(lang_spec: str) -> Path | None:
+    """Ensure required Tesseract language packs exist (auto-downloading tessdata_fast if needed)."""
+    needed = [part.strip() for part in lang_spec.split("+") if part.strip()]
+    if not needed:
+        return None
+    installed = _get_tesseract_langs()
+    if all(lang in installed for lang in needed):
+        return None
+    cache_dir = Path.home() / ".cache" / "mark303" / "tessdata"
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        import urllib.request
+
+        for lang in needed:
+            target = cache_dir / f"{lang}.traineddata"
+            if not target.exists() or target.stat().st_size == 0:
+                url = f"https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/{lang}.traineddata"
+                tmp = cache_dir / f".{lang}.traineddata.tmp"
+                urllib.request.urlretrieve(url, tmp)
+                tmp.replace(target)
+        return cache_dir
+    except Exception:
+        return None
+
+
 def _run_tesseract_ocr(image_bytes: bytes, lang: str | None = None) -> str:
     """Run Tesseract OCR with capped CPU threads (OMP_THREAD_LIMIT)."""
-    tesseract = shutil.which("tesseract")
+    tesseract = _find_tesseract()
     if not tesseract:
         return ""
     env = {**os.environ, "OMP_THREAD_LIMIT": str(min(2, max(1, (os.cpu_count() or 2) // 2)))}
     cmd = [tesseract, "stdin", "stdout", "--psm", "6"]
     chosen_lang = lang or os.environ.get("MARK303_OCR_LANG", "").strip()
     if chosen_lang:
+        tess_dir = _ensure_tessdata_dir(chosen_lang)
+        if tess_dir is not None:
+            cmd.extend(["--tessdata-dir", str(tess_dir)])
         cmd.extend(["-l", chosen_lang])
     try:
         proc = subprocess.run(cmd, input=image_bytes, capture_output=True, timeout=30, env=env)
@@ -268,7 +311,7 @@ def _ocr_image_bytes(image_bytes: bytes) -> str:
     boxes = _ocr_image_boxes(image_bytes)
     if boxes:
         flat = "\n".join(text for _, text in boxes)
-        if _looks_like_rapidocr_gibberish(flat) and "ben" in _get_tesseract_langs():
+        if _looks_like_rapidocr_gibberish(flat) and _find_tesseract():
             ben_text = _run_tesseract_ocr(image_bytes, lang="ben+eng")
             if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
                 return ben_text
@@ -304,33 +347,37 @@ def _enhance_pil_for_ocr(pil_image: Any) -> bytes:
     return buf.getvalue()
 
 
-def _ocr_page_image_with_layout(page: Any, resolution: int = 160) -> tuple[str, str | None]:
-    """Run RapidOCR/Tesseract on a rendered pdfplumber page and return text + 2D grid."""
+def _ocr_page_image_with_layout(
+    page: Any,
+    resolution: int = 160,
+    prefer_lang: str | None = None,
+) -> tuple[str, str | None, str | None]:
+    """Run RapidOCR/Tesseract on a rendered pdfplumber page and return (text, 2D grid, detected_lang)."""
     try:
         pil_image = page.to_image(resolution=resolution).original
         img_bytes = _enhance_pil_for_ocr(pil_image)
-        forced_lang = os.environ.get("MARK303_OCR_LANG", "").strip()
+        forced_lang = prefer_lang or os.environ.get("MARK303_OCR_LANG", "").strip()
         if forced_lang:
             tess = _run_tesseract_ocr(img_bytes, lang=forced_lang)
             if tess:
-                return tess, None
+                return tess, None, forced_lang
         boxes = _ocr_image_boxes(img_bytes)
         if boxes:
             flat = "\n".join(text for _, text in boxes)
-            if _looks_like_rapidocr_gibberish(flat) and "ben" in _get_tesseract_langs():
+            if _looks_like_rapidocr_gibberish(flat) and _find_tesseract():
                 ben_text = _run_tesseract_ocr(img_bytes, lang="ben+eng")
                 if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
-                    return ben_text, None
+                    return ben_text, None, "ben+eng"
             grid = _render_ocr_spatial_grid(boxes, pil_image.width, pil_image.height)
-            return flat, grid
-        return _run_tesseract_ocr(img_bytes), None
+            return flat, grid, None
+        return _run_tesseract_ocr(img_bytes), None, None
     except Exception:
-        return "", None
+        return "", None, None
 
 
 def _ocr_page_image(page: Any) -> str:
     """Run OCR on a rendered pdfplumber page."""
-    text, _ = _ocr_page_image_with_layout(page)
+    text, _, _ = _ocr_page_image_with_layout(page)
     return text
 
 
@@ -668,6 +715,7 @@ def _pdf_to_markdown(content: bytes) -> str:
 
     with pdfplumber.open(io.BytesIO(content)) as pdf:
         pages = []
+        sticky_ocr_lang: str | None = None
         for index, page in enumerate(pdf.pages, start=1):
             try:
                 text = _extract_page_text_with_scripts(page)
@@ -676,7 +724,9 @@ def _pdf_to_markdown(content: bytes) -> str:
                 has_vector_diagram = vector_count >= 12
                 ocr_grid: str | None = None
                 if len(text) < 40 or has_diagram_img:
-                    raw_ocr, ocr_grid = _ocr_page_image_with_layout(page)
+                    raw_ocr, ocr_grid, detected_lang = _ocr_page_image_with_layout(page, prefer_lang=sticky_ocr_lang)
+                    if detected_lang and not sticky_ocr_lang:
+                        sticky_ocr_lang = detected_lang
                     ocr_text = _clean_ocr_text(raw_ocr, text)
                     if ocr_text:
                         text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text

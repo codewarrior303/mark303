@@ -30,7 +30,7 @@
 | JSON | `.json` |
 | XML | `.xml` |
 
-> **Offline OCR & Spatial Layout Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime` with automatic CPU thread capping, contrast enhancement, and per-page memory cleanup) to scan embedded diagrams and scanned PDF pages—skipping unnecessary OCR on text-only pages for fast conversion and low RAM usage. Digital PDFs preserve subscripts/superscripts (`V_{dc}`, `10^{-3}`), and diagram/circuit pages automatically include a **2D Spatial Diagram Layout** grid. For **scanned Bangla** or other non-Latin PDFs, install Tesseract with the language pack (e.g. `sudo apt install tesseract-ocr tesseract-ocr-ben`)—Mark303 automatically falls back to `ben+eng` (or set `MARK303_OCR_LANG=ben+eng`).
+> **Offline OCR & Spatial Layout Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime` with automatic CPU thread capping, contrast enhancement, and per-page memory cleanup) to scan embedded diagrams and scanned PDF pages—skipping unnecessary OCR on text-only pages for fast conversion and low RAM usage. Digital PDFs preserve subscripts/superscripts (`V_{dc}`, `10^{-3}`), and diagram/circuit pages automatically include a **2D Spatial Diagram Layout** grid. For **scanned Bangla** or other non-Latin PDFs, the CLI installers (`install.sh` / `install.cmd`) and Docker image include Tesseract automatically, and Mark303 auto-downloads `ben.traineddata` (~1.2 MB) into `~/.cache/mark303/tessdata/` on first use (or override any language with `MARK303_OCR_LANG=ben+eng`).
 
 ## Install CLI (Recommended)
 
