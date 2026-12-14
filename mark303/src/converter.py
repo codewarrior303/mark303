@@ -346,6 +346,134 @@ def _image_to_markdown(content: bytes) -> str:
     return "\n\n".join(sections)
 
 
+def _extract_page_text_with_scripts(page: Any) -> str:
+    """Extract PDF page text while preserving simple subscripts/superscripts."""
+    chars = getattr(page, "chars", None) or []
+    if not chars:
+        return (page.extract_text() or "").strip()
+    try:
+        # Group by vertical baseline (tolerant enough to keep sub/superscripts on the same line)
+        sorted_chars = sorted(chars, key=lambda c: (round(c["top"], 1), c["x0"]))
+        lines: list[list[dict[str, Any]]] = []
+        for ch in sorted_chars:
+            if not ch.get("text"):
+                continue
+            if not lines:
+                lines.append([ch])
+                continue
+            anchor_top = max(c["top"] for c in lines[-1]) if len(lines[-1]) == 1 else sorted(c["top"] for c in lines[-1])[len(lines[-1]) // 2]
+            tol = max(6.5, max(c.get("size", 10) for c in lines[-1]) * 0.6)
+            if abs(ch["top"] - anchor_top) <= tol:
+                lines[-1].append(ch)
+            else:
+                lines.append([ch])
+
+        out_lines: list[str] = []
+        for line_chars in lines:
+            line_chars.sort(key=lambda c: c["x0"])
+            sizes = sorted(c.get("size", 10.0) for c in line_chars if c["text"].strip())
+            if not sizes:
+                continue
+            base_size = sizes[len(sizes) // 2]
+            normal_bottoms = sorted(
+                c["bottom"] for c in line_chars if c["text"].strip() and c.get("size", 10.0) >= base_size * 0.85
+            )
+            base_bottom = normal_bottoms[len(normal_bottoms) // 2] if normal_bottoms else line_chars[0]["bottom"]
+
+            parts: list[str] = []
+            prev_x1: float | None = None
+            active_script: str | None = None
+            script_buf: list[str] = []
+
+            def flush_script() -> None:
+                nonlocal active_script, script_buf
+                if active_script and script_buf:
+                    token = "".join(script_buf).strip()
+                    if token:
+                        prefix = "^" if active_script == "sup" else "_"
+                        parts.append(f"{prefix}{{{token}}}" if len(token) > 1 else f"{prefix}{token}")
+                active_script = None
+                script_buf = []
+
+            for ch in line_chars:
+                txt = ch["text"]
+                if prev_x1 is not None and ch["x0"] - prev_x1 > base_size * 0.28:
+                    flush_script()
+                    parts.append(" ")
+                prev_x1 = ch["x1"]
+                if not txt.strip():
+                    if active_script:
+                        script_buf.append(" ")
+                    else:
+                        parts.append(" ")
+                    continue
+                size = ch.get("size", base_size)
+                dy = ch["bottom"] - base_bottom
+                is_small = size < base_size * 0.85
+                if is_small and dy < -base_size * 0.16:
+                    kind = "sup"
+                elif is_small and dy > base_size * 0.16:
+                    kind = "sub"
+                else:
+                    kind = None
+                if kind:
+                    if active_script and active_script != kind:
+                        flush_script()
+                    active_script = kind
+                    script_buf.append(txt)
+                else:
+                    flush_script()
+                    parts.append(txt)
+            flush_script()
+            rendered = "".join(parts).strip()
+            if rendered:
+                out_lines.append(rendered)
+        return "\n".join(out_lines).strip()
+    except Exception:
+        return (page.extract_text() or "").strip()
+
+
+def _render_vector_diagram_map(page: Any, cols: int = 76, rows: int = 24) -> str | None:
+    """Render a compact 2D ASCII spatial map of vector lines and text labels."""
+    width = float(getattr(page, "width", 0) or 0)
+    height = float(getattr(page, "height", 0) or 0)
+    if width <= 0 or height <= 0:
+        return None
+    grid = [[" " for _ in range(cols)] for _ in range(rows)]
+
+    def to_col(x: float) -> int:
+        return max(0, min(cols - 1, int((x / width) * (cols - 1))))
+
+    def to_row(y: float) -> int:
+        return max(0, min(rows - 1, int((y / height) * (rows - 1))))
+
+    for line in getattr(page, "lines", None) or []:
+        c0, r0 = to_col(line["x0"]), to_row(line["top"])
+        c1, r1 = to_col(line["x1"]), to_row(line["bottom"])
+        if r0 == r1:
+            for c in range(min(c0, c1), max(c0, c1) + 1):
+                grid[r0][c] = "┼" if grid[r0][c] == "│" else "─"
+        elif c0 == c1:
+            for r in range(min(r0, r1), max(r0, r1) + 1):
+                grid[r][c0] = "┼" if grid[r][c0] == "─" else "│"
+
+    for word in page.extract_words() or []:
+        txt = word.get("text", "").strip()
+        if not txt:
+            continue
+        r = to_row((word["top"] + word["bottom"]) / 2)
+        c = to_col(word["x0"])
+        for offset, ch in enumerate(txt[: cols - c]):
+            grid[r][c + offset] = ch
+
+    rendered = ["".join(row).rstrip() for row in grid]
+    non_empty = [i for i, row in enumerate(rendered) if row]
+    if not non_empty:
+        return None
+    trimmed = rendered[non_empty[0] : non_empty[-1] + 1]
+    return "```text\n" + "\n".join(trimmed) + "\n```"
+
+
 def _pdf_to_markdown(content: bytes) -> str:
     try:
         import pdfplumber
@@ -355,13 +483,22 @@ def _pdf_to_markdown(content: bytes) -> str:
     with pdfplumber.open(io.BytesIO(content)) as pdf:
         pages = []
         for index, page in enumerate(pdf.pages, start=1):
-            text = (page.extract_text() or "").strip()
-            if not text or page.images:
+            text = _extract_page_text_with_scripts(page)
+            has_images = bool(page.images)
+            vector_count = len(getattr(page, "lines", None) or []) + len(getattr(page, "curves", None) or [])
+            has_vector_diagram = vector_count >= 12
+            if not text or has_images:
                 ocr_text = _clean_ocr_text(_ocr_page_image(page), text)
                 if ocr_text:
                     text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
+            diagram_map = _render_vector_diagram_map(page) if has_vector_diagram and not has_images else None
+            blocks: list[str] = []
             if text:
-                pages.append(f"## Page {index}\n\n{text}")
+                blocks.append(text)
+            if diagram_map:
+                blocks.append(f"### Spatial Diagram Layout\n\n{diagram_map}")
+            if blocks:
+                pages.append(f"## Page {index}\n\n" + "\n\n".join(blocks))
     return "\n\n".join(pages)
 
 
