@@ -35,14 +35,8 @@ dependencies = [
   "prompt-toolkit>=3.0.50,<4",
   "rapidocr-onnxruntime",
   "faster-whisper",
+  "tokenizers",
   "mcp",
-]
-
-[project.optional-dependencies]
-math = [
-  "rapid-latex-ocr",
-  "pandas>=2.0,<3",
-  "numpy<2",
 ]
 
 [project.urls]

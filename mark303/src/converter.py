@@ -123,24 +123,36 @@ def _get_latex_ocr() -> Any | None:
     global _LATEX_OCR
     if _LATEX_OCR is None:
         try:
-            from rapid_latex_ocr import LaTeXOCR
+            from .latex_ocr import OnnxLaTeXOCR
 
-            _LATEX_OCR = LaTeXOCR()
+            _LATEX_OCR = OnnxLaTeXOCR()
         except Exception:
             return None
     return _LATEX_OCR
 
 
 def _ocr_math_latex(image_bytes: bytes) -> str:
-    """Run optional RapidLaTeXOCR on a formula/equation image if available."""
+    """Run built-in ONNX LaTeX OCR on a formula/equation image."""
     model = _get_latex_ocr()
     if model is None:
         return ""
     try:
-        res, _ = model(image_bytes)
+        res = model(image_bytes)
+        if isinstance(res, tuple):
+            res = res[0]
         return res.strip() if isinstance(res, str) else ""
     except Exception:
         return ""
+
+
+def _is_formula_like_box(width: float, height: float, ocr_text: str = "") -> bool:
+    """Heuristic for cropped equation/formula strips vs full photos/pages."""
+    if height <= 0 or width <= 0:
+        return False
+    aspect = width / height
+    if aspect < 1.8 or height > 300:
+        return False
+    return len(ocr_text.strip()) < 45
 
 
 def _ocr_image_boxes(image_bytes: bytes) -> list[tuple[list[Any], str]]:
@@ -322,14 +334,28 @@ def _ocr_image_bytes(image_bytes: bytes) -> str:
 
 
 def _ocr_zip_media(content: bytes, media_prefix: str) -> str:
-    """Extract embedded images from an OOXML zip archive and run OCR on them."""
+    """Extract embedded images from an OOXML zip archive and run OCR (plus formula LaTeX OCR)."""
+    from PIL import Image
+
     image_exts = {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"}
     texts: list[str] = []
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as zf:
             for name in sorted(zf.namelist()):
                 if name.startswith(media_prefix) and Path(name).suffix.lower() in image_exts:
-                    ocr_text = _ocr_image_bytes(zf.read(name))
+                    raw = zf.read(name)
+                    ocr_text = _ocr_image_bytes(raw)
+                    w, h = 0, 0
+                    try:
+                        with Image.open(io.BytesIO(raw)) as im:
+                            w, h = im.size
+                    except Exception:
+                        pass
+                    if _is_formula_like_box(w, h, ocr_text):
+                        latex = _ocr_math_latex(raw)
+                        if latex:
+                            texts.append(f"$$\n{latex}\n$$")
+                            continue
                     if ocr_text:
                         texts.append(ocr_text)
     except Exception:
@@ -708,6 +734,45 @@ def _has_diagram_image(page: Any) -> bool:
     return False
 
 
+def _extract_pdf_page_formulas(page: Any) -> list[str]:
+    """Detect equation-shaped embedded images on a PDF page and convert them to LaTeX."""
+    images = getattr(page, "images", None) or []
+    if not images:
+        return []
+    pw = float(getattr(page, "width", 0) or 0)
+    ph = float(getattr(page, "height", 0) or 0)
+    page_area = pw * ph
+    if page_area <= 0:
+        return []
+    formulas: list[str] = []
+    for img in images[:6]:
+        x0 = max(0.0, float(img.get("x0", 0)))
+        top = max(0.0, float(img.get("top", 0)))
+        x1 = min(pw, float(img.get("x1", 0)))
+        bottom = min(ph, float(img.get("bottom", 0)))
+        w, h = x1 - x0, bottom - top
+        if w <= 0 or h <= 0 or (w * h) / page_area > 0.35:
+            continue
+        if w / h < 1.8 or not (14.0 <= h <= 160.0):
+            continue
+        try:
+            cropped = page.within_bbox((x0, top, x1, bottom))
+            if len((cropped.extract_text() or "").strip()) >= 20:
+                continue
+            pil_crop = cropped.to_image(resolution=200).original
+            buf = io.BytesIO()
+            pil_crop.save(buf, format="PNG")
+            raw = buf.getvalue()
+            quick_ocr = _clean_ocr_text(_ocr_image_bytes(raw))
+            if len(quick_ocr) < 45:
+                latex = _ocr_math_latex(raw)
+                if latex:
+                    formulas.append(f"$$\n{latex}\n$$")
+        except Exception:
+            continue
+    return formulas
+
+
 def _pdf_to_markdown(content: bytes) -> str:
     try:
         import pdfplumber
@@ -768,6 +833,9 @@ def _pdf_to_markdown(content: bytes) -> str:
                 blocks: list[str] = []
                 if text:
                     blocks.append(text)
+                formulas = _extract_pdf_page_formulas(page) if page.images else []
+                if formulas:
+                    blocks.append("### Formulas (LaTeX)\n\n" + "\n\n".join(formulas))
                 if diagram_map:
                     blocks.append(f"### Spatial Diagram Layout\n\n{diagram_map}")
                 if blocks:
