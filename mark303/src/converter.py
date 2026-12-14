@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -191,44 +192,128 @@ def _clean_ocr_text(ocr_text: str, existing_text: str = "") -> str:
     return "\n".join(cleaned)
 
 
-_WHISPER_MODEL: Any = None
+_WHISPER_CACHE: tuple[str, Any] | None = None
 
 
-def _get_whisper_model() -> Any:
-    global _WHISPER_MODEL
-    if _WHISPER_MODEL is None:
-        from faster_whisper import WhisperModel
+def _available_ram_gb() -> float | None:
+    """Return approximate available system RAM in GB, or None if unavailable."""
+    try:
+        if os.name == "nt":
+            import ctypes
 
-        _WHISPER_MODEL = WhisperModel("tiny", device="cpu", compute_type="int8")
-    return _WHISPER_MODEL
+            class _MemStatus(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = _MemStatus()
+            stat.dwLength = ctypes.sizeof(_MemStatus)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return stat.ullAvailPhys / (1024**3)
+        elif hasattr(os, "sysconf") and "SC_AVPHYS_PAGES" in os.sysconf_names:
+            pages = os.sysconf("SC_AVPHYS_PAGES")
+            page_size = os.sysconf("SC_PAGE_SIZE")
+            if pages > 0 and page_size > 0:
+                return (pages * page_size) / (1024**3)
+    except Exception:
+        pass
+    return None
+
+
+def _select_whisper_model(duration_sec: float | None) -> str:
+    """Choose tiny, base, or small based on env override, available RAM, and duration."""
+    override = os.environ.get("MARK303_WHISPER_MODEL", "").strip().lower()
+    if override in {"tiny", "base", "small"}:
+        return override
+    ram_gb = _available_ram_gb()
+    if ram_gb is not None and ram_gb < 2.0:
+        return "tiny"
+    if duration_sec is not None and duration_sec <= 180.0 and (ram_gb is None or ram_gb >= 4.0):
+        return "small"
+    return "base"
+
+
+def _get_whisper_model(model_name: str) -> Any:
+    global _WHISPER_CACHE
+    if _WHISPER_CACHE is not None and _WHISPER_CACHE[0] == model_name:
+        return _WHISPER_CACHE[1]
+    _WHISPER_CACHE = None
+    from faster_whisper import WhisperModel
+
+    model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    _WHISPER_CACHE = (model_name, model)
+    return model
+
+
+def _decode_audio_16k(content: bytes) -> tuple[Any, float | None]:
+    """Decode audio bytes into a 16kHz mono float32 numpy array and duration."""
+    import av
+    import numpy as np
+
+    with av.open(io.BytesIO(content), mode="r") as container:
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=16000)
+        chunks = [
+            resampled.to_ndarray().reshape(-1)
+            for frame in container.decode(audio=0)
+            for resampled in resampler.resample(frame)
+        ]
+    if not chunks:
+        return np.zeros(0, dtype=np.float32), 0.0
+    audio = np.concatenate(chunks).astype(np.float32)
+    return audio, len(audio) / 16000.0
 
 
 def _audio_to_markdown(content: bytes, suffix: str) -> str:
     """Extract audio metadata and offline speech transcription into Markdown."""
     sections: list[str] = []
+    duration_sec: float | None = None
     meta_lines = [f"- **Format:** {suffix.lstrip('.').upper()} ({len(content) / 1024:.1f} KB)"]
     if suffix == ".wav":
         try:
             with wave.open(io.BytesIO(content), "rb") as wf:
                 frames = wf.getnframes()
                 rate = wf.getframerate()
-                duration = frames / float(rate) if rate else 0.0
-                meta_lines.append(f"- **Duration:** {duration:.1f}s")
+                duration_sec = frames / float(rate) if rate else 0.0
+                meta_lines.append(f"- **Duration:** {duration_sec:.1f}s")
                 meta_lines.append(f"- **Sample Rate:** {rate} Hz")
                 meta_lines.append(f"- **Channels:** {wf.getnchannels()}")
         except Exception:
             pass
+
+    audio_array: Any = None
+    try:
+        audio_array, decoded_duration = _decode_audio_16k(content)
+        if duration_sec is None and decoded_duration is not None:
+            duration_sec = decoded_duration
+            meta_lines.append(f"- **Duration:** {duration_sec:.1f}s")
+    except Exception:
+        pass
+
     sections.append("## Audio Metadata\n\n" + "\n".join(meta_lines))
 
     try:
-        model = _get_whisper_model()
-        with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
-            tmp.write(content)
-            tmp.flush()
-            segments, _ = model.transcribe(tmp.name, beam_size=1)
-            transcript = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+        model_name = _select_whisper_model(duration_sec)
+        model = _get_whisper_model(model_name)
+        if audio_array is not None and len(audio_array) > 0:
+            segments, info = model.transcribe(audio_array, beam_size=5, vad_filter=True)
+        else:
+            with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
+                tmp.write(content)
+                tmp.flush()
+                segments, info = model.transcribe(tmp.name, beam_size=5, vad_filter=True)
+        transcript = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
         if transcript:
-            sections.append(f"## Transcript\n\n{transcript}")
+            lang = getattr(info, "language", None)
+            heading = f"## Transcript ({lang})" if lang else "## Transcript"
+            sections.append(f"{heading}\n\n{transcript}")
     except Exception:
         pass
 

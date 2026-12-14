@@ -97,7 +97,7 @@ docker pull codewarrior303/mark303:latest
 
 ## Use Packages
 
-> **Image & Audio Support (Packages):** Both Python and Node.js APIs also accept direct image files (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tiff`) for EXIF metadata + offline OCR, and audio files (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.webm`) for audio metadata + offline speech transcription (`faster-whisper`).
+> **Image & Audio Support (Packages):** Both Python and Node.js APIs also accept direct image files (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tiff`) for EXIF metadata + offline OCR, and audio files (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.webm`) for audio metadata + offline speech transcription (`faster-whisper`). Audio transcription automatically selects `tiny`, `base`, or `small` based on available RAM and audio duration (override with `MARK303_WHISPER_MODEL=tiny|base|small`).
 
 ### Python API
 
