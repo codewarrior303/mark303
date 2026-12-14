@@ -146,10 +146,13 @@ def _convert_many(sources: list[Path]) -> Path:
     temporary_path = Path(temporary.name)
     temporary.close()
     try:
+        import gc
+
+        converter = Mark303()
         used_names: set[str] = set()
         with zipfile.ZipFile(temporary_path, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
             for source in sources:
-                result = Mark303().convert(source)
+                result = converter.convert(source)
                 filename = f"{source.stem}.md"
                 name_key = filename.casefold()
                 duplicate = 2
@@ -159,6 +162,8 @@ def _convert_many(sources: list[Path]) -> Path:
                     duplicate += 1
                 used_names.add(name_key)
                 bundle.writestr(f"{archive_name}/{filename}", result.text_content.encode("utf-8"))
+                del result
+                gc.collect()
         temporary_path.replace(archive)
     except Exception:
         temporary_path.unlink(missing_ok=True)

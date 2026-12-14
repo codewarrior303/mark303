@@ -111,7 +111,11 @@ def _get_rapid_ocr() -> Any:
     if _RAPID_OCR is None:
         from rapidocr_onnxruntime import RapidOCR
 
-        _RAPID_OCR = RapidOCR()
+        threads = min(4, max(1, (os.cpu_count() or 2) // 2))
+        try:
+            _RAPID_OCR = RapidOCR(intra_op_num_threads=threads, inter_op_num_threads=1)
+        except TypeError:
+            _RAPID_OCR = RapidOCR()
     return _RAPID_OCR
 
 
@@ -240,10 +244,10 @@ def _enhance_pil_for_ocr(pil_image: Any) -> bytes:
     return buf.getvalue()
 
 
-def _ocr_page_image_with_layout(page: Any) -> tuple[str, str | None]:
+def _ocr_page_image_with_layout(page: Any, resolution: int = 160) -> tuple[str, str | None]:
     """Run RapidOCR/Tesseract on a rendered pdfplumber page and return text + 2D grid."""
     try:
-        pil_image = page.to_image(resolution=300).original
+        pil_image = page.to_image(resolution=resolution).original
         img_bytes = _enhance_pil_for_ocr(pil_image)
         boxes = _ocr_image_boxes(img_bytes)
         if boxes:
@@ -571,6 +575,22 @@ def _render_vector_diagram_map(page: Any, cols: int = 76, rows: int = 24) -> str
     return "```text\n" + "\n".join(trimmed) + "\n```"
 
 
+def _has_diagram_image(page: Any) -> bool:
+    """Return True if the page contains a substantial embedded image (ignoring tiny logos/icons)."""
+    images = getattr(page, "images", None) or []
+    if not images:
+        return False
+    page_area = float(getattr(page, "width", 0) or 0) * float(getattr(page, "height", 0) or 0)
+    if page_area <= 0:
+        return True
+    for img in images:
+        w = max(0.0, float(img.get("x1", 0)) - float(img.get("x0", 0)))
+        h = max(0.0, float(img.get("bottom", 0)) - float(img.get("top", 0)))
+        if (w * h) / page_area >= 0.08:
+            return True
+    return False
+
+
 def _pdf_to_markdown(content: bytes) -> str:
     try:
         import pdfplumber
@@ -580,26 +600,32 @@ def _pdf_to_markdown(content: bytes) -> str:
     with pdfplumber.open(io.BytesIO(content)) as pdf:
         pages = []
         for index, page in enumerate(pdf.pages, start=1):
-            text = _extract_page_text_with_scripts(page)
-            has_images = bool(page.images)
-            vector_count = len(getattr(page, "lines", None) or []) + len(getattr(page, "curves", None) or [])
-            has_vector_diagram = vector_count >= 12
-            ocr_grid: str | None = None
-            if not text or has_images:
-                raw_ocr, ocr_grid = _ocr_page_image_with_layout(page)
-                ocr_text = _clean_ocr_text(raw_ocr, text)
-                if ocr_text:
-                    text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
-            diagram_map = ocr_grid if (has_images and ocr_grid) else (
-                _render_vector_diagram_map(page) if has_vector_diagram and not has_images else None
-            )
-            blocks: list[str] = []
-            if text:
-                blocks.append(text)
-            if diagram_map:
-                blocks.append(f"### Spatial Diagram Layout\n\n{diagram_map}")
-            if blocks:
-                pages.append(f"## Page {index}\n\n" + "\n\n".join(blocks))
+            try:
+                text = _extract_page_text_with_scripts(page)
+                has_diagram_img = _has_diagram_image(page)
+                vector_count = len(getattr(page, "lines", None) or []) + len(getattr(page, "curves", None) or [])
+                has_vector_diagram = vector_count >= 12
+                ocr_grid: str | None = None
+                if len(text) < 40 or has_diagram_img:
+                    raw_ocr, ocr_grid = _ocr_page_image_with_layout(page)
+                    ocr_text = _clean_ocr_text(raw_ocr, text)
+                    if ocr_text:
+                        text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
+                diagram_map = ocr_grid if (has_diagram_img and ocr_grid) else (
+                    _render_vector_diagram_map(page) if has_vector_diagram and not has_diagram_img else None
+                )
+                blocks: list[str] = []
+                if text:
+                    blocks.append(text)
+                if diagram_map:
+                    blocks.append(f"### Spatial Diagram Layout\n\n{diagram_map}")
+                if blocks:
+                    pages.append(f"## Page {index}\n\n" + "\n\n".join(blocks))
+            finally:
+                try:
+                    page.flush_cache()
+                except Exception:
+                    pass
     return "\n\n".join(pages)
 
 
