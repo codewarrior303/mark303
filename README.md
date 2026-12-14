@@ -30,7 +30,7 @@
 | JSON | `.json` |
 | XML | `.xml` |
 
-> **Offline OCR & Spatial Layout Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime` at 300 DPI with contrast enhancement and automatic Tesseract fallback) to scan embedded images and scanned PDF pages—100% offline with low memory usage. Digital PDFs preserve subscripts/superscripts (`V_{dc}`, `10^{-3}`), and diagram/circuit pages automatically include a **2D Spatial Diagram Layout** grid so AI agents understand relative component and label positions.
+> **Offline OCR & Spatial Layout Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime` with automatic CPU thread capping, contrast enhancement, and per-page memory cleanup) to scan embedded diagrams and scanned PDF pages—skipping unnecessary OCR on text-only pages for fast conversion and low RAM usage. Digital PDFs preserve subscripts/superscripts (`V_{dc}`, `10^{-3}`), and diagram/circuit pages automatically include a **2D Spatial Diagram Layout** grid. For **scanned Bangla** or other non-Latin PDFs, install Tesseract with the language pack (e.g. `sudo apt install tesseract-ocr tesseract-ocr-ben`)—Mark303 automatically falls back to `ben+eng` (or set `MARK303_OCR_LANG=ben+eng`).
 
 ## Install CLI (Recommended)
 

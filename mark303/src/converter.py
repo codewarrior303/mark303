@@ -194,27 +194,87 @@ def _render_ocr_spatial_grid(
     return "```text\n" + "\n".join(trimmed) + "\n```"
 
 
-def _ocr_image_bytes(image_bytes: bytes) -> str:
-    """Run RapidOCR (with Tesseract fallback) on raw image bytes."""
-    boxes = _ocr_image_boxes(image_bytes)
-    if boxes:
-        return "\n".join(text for _, text in boxes)
+_TESSERACT_LANGS: set[str] | None = None
 
+
+def _get_tesseract_langs() -> set[str]:
+    """Return cached set of installed Tesseract language packs."""
+    global _TESSERACT_LANGS
+    if _TESSERACT_LANGS is not None:
+        return _TESSERACT_LANGS
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        _TESSERACT_LANGS = set()
+        return _TESSERACT_LANGS
+    try:
+        proc = subprocess.run(
+            [tesseract, "--list-langs"],
+            capture_output=True,
+            timeout=10,
+        )
+        if proc.returncode == 0:
+            lines = proc.stdout.decode("utf-8", errors="replace").splitlines()
+            _TESSERACT_LANGS = {line.strip() for line in lines[1:] if line.strip()}
+            return _TESSERACT_LANGS
+    except Exception:
+        pass
+    _TESSERACT_LANGS = set()
+    return _TESSERACT_LANGS
+
+
+def _run_tesseract_ocr(image_bytes: bytes, lang: str | None = None) -> str:
+    """Run Tesseract OCR with capped CPU threads (OMP_THREAD_LIMIT)."""
     tesseract = shutil.which("tesseract")
     if not tesseract:
         return ""
+    env = {**os.environ, "OMP_THREAD_LIMIT": str(min(2, max(1, (os.cpu_count() or 2) // 2)))}
+    cmd = [tesseract, "stdin", "stdout", "--psm", "6"]
+    chosen_lang = lang or os.environ.get("MARK303_OCR_LANG", "").strip()
+    if chosen_lang:
+        cmd.extend(["-l", chosen_lang])
     try:
-        proc = subprocess.run(
-            [tesseract, "stdin", "stdout", "--psm", "6"],
-            input=image_bytes,
-            capture_output=True,
-            timeout=30,
-        )
+        proc = subprocess.run(cmd, input=image_bytes, capture_output=True, timeout=30, env=env)
         if proc.returncode == 0:
             return proc.stdout.decode("utf-8", errors="replace").strip()
     except Exception:
         return ""
     return ""
+
+
+def _looks_like_rapidocr_gibberish(text: str) -> bool:
+    """Detect when RapidOCR (ch/en) outputs garbled CJK+ASCII noise on non-Latin scripts like Bangla."""
+    stripped = "".join(text.split())
+    if len(stripped) < 12:
+        return False
+    cjk = sum(1 for ch in stripped if "\u4e00" <= ch <= "\u9fff")
+    ascii_alnum = sum(1 for ch in stripped if ch.isascii() and ch.isalnum())
+    weird = sum(1 for ch in stripped if not ch.isalnum() and ch not in ".,:;!?()[]{}-+=/_%$#@&*'\"")
+    # Mixed CJK + noisy ASCII or high symbol noise usually indicates an unsupported script (e.g. Bangla)
+    if cjk >= 2 and ascii_alnum > cjk * 2:
+        return True
+    if weird / len(stripped) > 0.25:
+        return True
+    return False
+
+
+def _ocr_image_bytes(image_bytes: bytes) -> str:
+    """Run RapidOCR (with smart multilingual/Bangla Tesseract fallback) on raw image bytes."""
+    forced_lang = os.environ.get("MARK303_OCR_LANG", "").strip()
+    if forced_lang:
+        text = _run_tesseract_ocr(image_bytes, lang=forced_lang)
+        if text:
+            return text
+
+    boxes = _ocr_image_boxes(image_bytes)
+    if boxes:
+        flat = "\n".join(text for _, text in boxes)
+        if _looks_like_rapidocr_gibberish(flat) and "ben" in _get_tesseract_langs():
+            ben_text = _run_tesseract_ocr(image_bytes, lang="ben+eng")
+            if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
+                return ben_text
+        return flat
+
+    return _run_tesseract_ocr(image_bytes)
 
 
 def _ocr_zip_media(content: bytes, media_prefix: str) -> str:
@@ -249,12 +309,21 @@ def _ocr_page_image_with_layout(page: Any, resolution: int = 160) -> tuple[str, 
     try:
         pil_image = page.to_image(resolution=resolution).original
         img_bytes = _enhance_pil_for_ocr(pil_image)
+        forced_lang = os.environ.get("MARK303_OCR_LANG", "").strip()
+        if forced_lang:
+            tess = _run_tesseract_ocr(img_bytes, lang=forced_lang)
+            if tess:
+                return tess, None
         boxes = _ocr_image_boxes(img_bytes)
         if boxes:
             flat = "\n".join(text for _, text in boxes)
+            if _looks_like_rapidocr_gibberish(flat) and "ben" in _get_tesseract_langs():
+                ben_text = _run_tesseract_ocr(img_bytes, lang="ben+eng")
+                if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
+                    return ben_text, None
             grid = _render_ocr_spatial_grid(boxes, pil_image.width, pil_image.height)
             return flat, grid
-        return _ocr_image_bytes(img_bytes), None
+        return _run_tesseract_ocr(img_bytes), None
     except Exception:
         return "", None
 
