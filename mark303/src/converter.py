@@ -781,69 +781,76 @@ def _pdf_to_markdown(content: bytes) -> str:
 
 
 def _pdf_scanned_parallel_to_markdown(content: bytes, total_pages: int) -> str:
-    """Fast parallel OCR pipeline for scanned PDFs with upfront language detection & CPU capping."""
+    """Fast parallel OCR pipeline for scanned PDFs with thread-safe PDFium rendering & CPU capping."""
     from concurrent.futures import ThreadPoolExecutor
+    import threading
     import pypdfium2 as pdfium
 
-    def render_png(page_idx: int, scale: float = 160 / 72.0) -> tuple[int, bytes, int, int]:
-        doc = pdfium.PdfDocument(content)
-        try:
-            page = doc[page_idx]
-            bitmap = page.render(scale=scale)
-            pil_img = bitmap.to_pil()
-            w, h = pil_img.width, pil_img.height
-            img_bytes = _enhance_pil_for_ocr(pil_img)
-            bitmap.close()
-            page.close()
-            return page_idx, img_bytes, w, h
-        finally:
-            doc.close()
+    render_lock = threading.Lock()
+    doc = pdfium.PdfDocument(content)
+    try:
+        def render_png(page_idx: int, scale: float = 160 / 72.0) -> tuple[int, bytes, int, int]:
+            with render_lock:
+                page = doc[page_idx]
+                try:
+                    bitmap = page.render(scale=scale)
+                    try:
+                        pil_img = bitmap.to_pil()
+                        w, h = pil_img.width, pil_img.height
+                        img_bytes = _enhance_pil_for_ocr(pil_img)
+                        return page_idx, img_bytes, w, h
+                    finally:
+                        bitmap.close()
+                finally:
+                    page.close()
 
-    # Step 1: Detect language once from a sample of early/middle pages so even cover pages use ben+eng
-    forced_lang = os.environ.get("MARK303_OCR_LANG", "").strip() or None
-    detected_lang: str | None = forced_lang
-    if not detected_lang and _find_tesseract():
-        sample_indices = sorted({min(i, total_pages - 1) for i in (0, 2, 5, 10)})
-        for idx in sample_indices:
-            _, img_bytes, _, _ = render_png(idx)
+        # Step 1: Detect language once from a sample of early/middle pages so even cover pages use ben+eng
+        forced_lang = os.environ.get("MARK303_OCR_LANG", "").strip() or None
+        detected_lang: str | None = forced_lang
+        if not detected_lang and _find_tesseract():
+            sample_indices = sorted({min(i, total_pages - 1) for i in (0, 2, 5, 10)})
+            for idx in sample_indices:
+                _, img_bytes, _, _ = render_png(idx)
+                boxes = _ocr_image_boxes(img_bytes)
+                flat = "\n".join(t for _, t in boxes)
+                if flat and _looks_like_rapidocr_gibberish(flat):
+                    ben_text = _run_tesseract_ocr(img_bytes, lang="ben+eng", threads=1)
+                    if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
+                        detected_lang = "ben+eng"
+                        break
+
+        # Step 2: Process all pages in parallel with capped workers (~40-50% CPU)
+        workers = min(4, max(1, (os.cpu_count() or 2) // 2))
+
+        def process_page(page_idx: int) -> tuple[int, str]:
+            _, img_bytes, w, h = render_png(page_idx)
+            if detected_lang:
+                raw = _run_tesseract_ocr(img_bytes, lang=detected_lang, threads=1)
+                cleaned = _clean_ocr_text(raw)
+                return page_idx, f"## Page {page_idx + 1}\n\n{cleaned}" if cleaned else ""
             boxes = _ocr_image_boxes(img_bytes)
-            flat = "\n".join(t for _, t in boxes)
-            if flat and _looks_like_rapidocr_gibberish(flat):
-                ben_text = _run_tesseract_ocr(img_bytes, lang="ben+eng", threads=1)
-                if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
-                    detected_lang = "ben+eng"
-                    break
-
-    # Step 2: Process all pages in parallel with capped workers (~40-50% CPU)
-    workers = min(4, max(1, (os.cpu_count() or 2) // 2))
-
-    def process_page(page_idx: int) -> tuple[int, str]:
-        _, img_bytes, w, h = render_png(page_idx)
-        if detected_lang:
-            raw = _run_tesseract_ocr(img_bytes, lang=detected_lang, threads=1)
+            if boxes:
+                flat = "\n".join(t for _, t in boxes)
+                cleaned = _clean_ocr_text(flat)
+                grid = _render_ocr_spatial_grid(boxes, w, h)
+                blocks = []
+                if cleaned:
+                    blocks.append(cleaned)
+                if grid:
+                    blocks.append(f"### Spatial Diagram Layout\n\n{grid}")
+                return page_idx, f"## Page {page_idx + 1}\n\n" + "\n\n".join(blocks) if blocks else ""
+            raw = _run_tesseract_ocr(img_bytes, threads=1)
             cleaned = _clean_ocr_text(raw)
             return page_idx, f"## Page {page_idx + 1}\n\n{cleaned}" if cleaned else ""
-        boxes = _ocr_image_boxes(img_bytes)
-        if boxes:
-            flat = "\n".join(t for _, t in boxes)
-            cleaned = _clean_ocr_text(flat)
-            grid = _render_ocr_spatial_grid(boxes, w, h)
-            blocks = []
-            if cleaned:
-                blocks.append(cleaned)
-            if grid:
-                blocks.append(f"### Spatial Diagram Layout\n\n{grid}")
-            return page_idx, f"## Page {page_idx + 1}\n\n" + "\n\n".join(blocks) if blocks else ""
-        raw = _run_tesseract_ocr(img_bytes, threads=1)
-        cleaned = _clean_ocr_text(raw)
-        return page_idx, f"## Page {page_idx + 1}\n\n{cleaned}" if cleaned else ""
 
-    results: dict[int, str] = {}
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for idx, block in pool.map(process_page, range(total_pages)):
-            if block:
-                results[idx] = block
-    return "\n\n".join(results[i] for i in sorted(results))
+        results: dict[int, str] = {}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for idx, block in pool.map(process_page, range(total_pages)):
+                if block:
+                    results[idx] = block
+        return "\n\n".join(results[i] for i in sorted(results))
+    finally:
+        doc.close()
 
 
 def _docx_to_markdown(content: bytes) -> str:
