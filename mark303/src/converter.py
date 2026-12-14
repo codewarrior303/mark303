@@ -114,15 +114,62 @@ def _get_rapid_ocr() -> Any:
     return _RAPID_OCR
 
 
-def _ocr_image_bytes(image_bytes: bytes) -> str:
-    """Run RapidOCR (with Tesseract fallback) on raw image bytes."""
+def _ocr_image_boxes(image_bytes: bytes) -> list[tuple[list[Any], str]]:
+    """Return RapidOCR bounding boxes and text strings for image bytes."""
     try:
         ocr = _get_rapid_ocr()
         result, _ = ocr(image_bytes)
         if result:
-            return "\n".join(item[1].strip() for item in result if len(item) >= 2 and item[1].strip())
+            return [
+                (item[0], item[1].strip())
+                for item in result
+                if len(item) >= 2 and item[0] and item[1].strip()
+            ]
     except Exception:
         pass
+    return []
+
+
+def _render_ocr_spatial_grid(
+    boxes: list[tuple[list[Any], str]],
+    img_width: int,
+    img_height: int,
+    cols: int = 84,
+    rows: int = 28,
+) -> str | None:
+    """Render RapidOCR bounding boxes onto a 2D ASCII spatial grid."""
+    if not boxes or img_width <= 0 or img_height <= 0:
+        return None
+    grid = [[" " for _ in range(cols)] for _ in range(rows)]
+    placed = 0
+    for box, txt in boxes:
+        clean = " ".join(txt.split())
+        if not clean:
+            continue
+        xs = [pt[0] for pt in box]
+        ys = [pt[1] for pt in box]
+        cx = min(xs)
+        cy = (min(ys) + max(ys)) / 2.0
+        c = max(0, min(cols - 1, int((cx / img_width) * (cols - 1))))
+        r = max(0, min(rows - 1, int((cy / img_height) * (rows - 1))))
+        for offset, ch in enumerate(clean[: cols - c]):
+            grid[r][c + offset] = ch
+        placed += 1
+    if not placed:
+        return None
+    rendered = ["".join(row).rstrip() for row in grid]
+    non_empty = [i for i, row in enumerate(rendered) if row]
+    if not non_empty:
+        return None
+    trimmed = rendered[non_empty[0] : non_empty[-1] + 1]
+    return "```text\n" + "\n".join(trimmed) + "\n```"
+
+
+def _ocr_image_bytes(image_bytes: bytes) -> str:
+    """Run RapidOCR (with Tesseract fallback) on raw image bytes."""
+    boxes = _ocr_image_boxes(image_bytes)
+    if boxes:
+        return "\n".join(text for _, text in boxes)
 
     tesseract = shutil.which("tesseract")
     if not tesseract:
@@ -157,17 +204,27 @@ def _ocr_zip_media(content: bytes, media_prefix: str) -> str:
     return "\n\n".join(texts)
 
 
-def _ocr_page_image(page: Any) -> str:
-    """Run Tesseract OCR on a rendered pdfplumber page if tesseract is installed."""
-    if not shutil.which("tesseract"):
-        return ""
+def _ocr_page_image_with_layout(page: Any) -> tuple[str, str | None]:
+    """Run RapidOCR/Tesseract on a rendered pdfplumber page and return text + 2D grid."""
     try:
         pil_image = page.to_image(resolution=200).original
         buf = io.BytesIO()
         pil_image.save(buf, format="PNG")
-        return _ocr_image_bytes(buf.getvalue())
+        img_bytes = buf.getvalue()
+        boxes = _ocr_image_boxes(img_bytes)
+        if boxes:
+            flat = "\n".join(text for _, text in boxes)
+            grid = _render_ocr_spatial_grid(boxes, pil_image.width, pil_image.height)
+            return flat, grid
+        return _ocr_image_bytes(img_bytes), None
     except Exception:
-        return ""
+        return "", None
+
+
+def _ocr_page_image(page: Any) -> str:
+    """Run OCR on a rendered pdfplumber page."""
+    text, _ = _ocr_page_image_with_layout(page)
+    return text
 
 
 def _clean_ocr_text(ocr_text: str, existing_text: str = "") -> str:
@@ -487,11 +544,15 @@ def _pdf_to_markdown(content: bytes) -> str:
             has_images = bool(page.images)
             vector_count = len(getattr(page, "lines", None) or []) + len(getattr(page, "curves", None) or [])
             has_vector_diagram = vector_count >= 12
+            ocr_grid: str | None = None
             if not text or has_images:
-                ocr_text = _clean_ocr_text(_ocr_page_image(page), text)
+                raw_ocr, ocr_grid = _ocr_page_image_with_layout(page)
+                ocr_text = _clean_ocr_text(raw_ocr, text)
                 if ocr_text:
                     text = f"{text}\n\n{ocr_text}".strip() if text else ocr_text
-            diagram_map = _render_vector_diagram_map(page) if has_vector_diagram and not has_images else None
+            diagram_map = ocr_grid if (has_images and ocr_grid) else (
+                _render_vector_diagram_map(page) if has_vector_diagram and not has_images else None
+            )
             blocks: list[str] = []
             if text:
                 blocks.append(text)
