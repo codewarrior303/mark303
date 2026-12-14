@@ -30,7 +30,7 @@
 | JSON | `.json` |
 | XML | `.xml` |
 
-> **Offline OCR Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime`, with automatic Tesseract fallback) to scan embedded images and scanned PDF pages—100% offline with low memory usage, deduplicating repeated text and filtering diagram noise for clean, token-efficient Markdown.
+> **Offline OCR & Spatial Layout Support:** Mark303 uses **RapidOCR** (`rapidocr-onnxruntime` at 300 DPI with contrast enhancement and automatic Tesseract fallback) to scan embedded images and scanned PDF pages—100% offline with low memory usage. Digital PDFs preserve subscripts/superscripts (`V_{dc}`, `10^{-3}`), and diagram/circuit pages automatically include a **2D Spatial Diagram Layout** grid so AI agents understand relative component and label positions.
 
 ## Install CLI (Recommended)
 
@@ -81,6 +81,8 @@ m303 report.pdf
 
 ```sh
 pip install mark303
+# Optional offline LaTeX math OCR support (rapid-latex-ocr):
+pip install "mark303[math]"
 ```
 
 ### Node.js / npx ([npm](https://www.npmjs.com/package/mark303))
