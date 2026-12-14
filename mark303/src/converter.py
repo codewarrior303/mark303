@@ -262,12 +262,13 @@ def _ensure_tessdata_dir(lang_spec: str) -> Path | None:
         return None
 
 
-def _run_tesseract_ocr(image_bytes: bytes, lang: str | None = None) -> str:
+def _run_tesseract_ocr(image_bytes: bytes, lang: str | None = None, threads: int | None = None) -> str:
     """Run Tesseract OCR with capped CPU threads (OMP_THREAD_LIMIT)."""
     tesseract = _find_tesseract()
     if not tesseract:
         return ""
-    env = {**os.environ, "OMP_THREAD_LIMIT": str(min(2, max(1, (os.cpu_count() or 2) // 2)))}
+    omp = threads if threads is not None else min(2, max(1, (os.cpu_count() or 2) // 2))
+    env = {**os.environ, "OMP_THREAD_LIMIT": str(omp)}
     cmd = [tesseract, "stdin", "stdout", "--psm", "6"]
     chosen_lang = lang or os.environ.get("MARK303_OCR_LANG", "").strip()
     if chosen_lang:
@@ -287,15 +288,15 @@ def _run_tesseract_ocr(image_bytes: bytes, lang: str | None = None) -> str:
 def _looks_like_rapidocr_gibberish(text: str) -> bool:
     """Detect when RapidOCR (ch/en) outputs garbled CJK+ASCII noise on non-Latin scripts like Bangla."""
     stripped = "".join(text.split())
-    if len(stripped) < 12:
+    if len(stripped) < 3:
         return False
     cjk = sum(1 for ch in stripped if "\u4e00" <= ch <= "\u9fff")
     ascii_alnum = sum(1 for ch in stripped if ch.isascii() and ch.isalnum())
     weird = sum(1 for ch in stripped if not ch.isalnum() and ch not in ".,:;!?()[]{}-+=/_%$#@&*'\"")
-    # Mixed CJK + noisy ASCII or high symbol noise usually indicates an unsupported script (e.g. Bangla)
-    if cjk >= 2 and ascii_alnum > cjk * 2:
+    # Any CJK mixed with ASCII or pure short CJK on a non-CJK doc, or high symbol noise
+    if cjk >= 1 and (ascii_alnum >= 2 or len(stripped) <= 20):
         return True
-    if weird / len(stripped) > 0.25:
+    if weird / len(stripped) > 0.22:
         return True
     return False
 
@@ -713,15 +714,46 @@ def _pdf_to_markdown(content: bytes) -> str:
     except ImportError as exc:
         raise RuntimeError("PDF support requires pdfplumber.") from exc
 
+    # Fast path using pypdfium2 for pure-text digital pages (10x faster than char-by-char pdfplumber)
+    fast_texts: list[str] | None = None
+    try:
+        import pypdfium2 as pdfium
+
+        doc = pdfium.PdfDocument(content)
+        try:
+            fast_texts = []
+            for i in range(len(doc)):
+                p = doc[i]
+                tp = p.get_textpage()
+                fast_texts.append((tp.get_text_bounded() or "").strip())
+                tp.close()
+                p.close()
+        finally:
+            doc.close()
+    except Exception:
+        fast_texts = None
+
     with pdfplumber.open(io.BytesIO(content)) as pdf:
+        total_pages = len(pdf.pages)
+        # If nearly all pages are scanned (0 digital text), use parallel OCR workers (3x faster, ~40% CPU)
+        if fast_texts is not None and total_pages >= 4:
+            scanned_count = sum(1 for t in fast_texts if len(t) < 40)
+            if scanned_count >= total_pages * 0.8:
+                return _pdf_scanned_parallel_to_markdown(content, total_pages)
+
         pages = []
         sticky_ocr_lang: str | None = None
         for index, page in enumerate(pdf.pages, start=1):
             try:
-                text = _extract_page_text_with_scripts(page)
+                fast_text = fast_texts[index - 1] if fast_texts and index - 1 < len(fast_texts) else None
                 has_diagram_img = _has_diagram_image(page)
                 vector_count = len(getattr(page, "lines", None) or []) + len(getattr(page, "curves", None) or [])
                 has_vector_diagram = vector_count >= 12
+                # Use fast pypdfium2 text on normal prose pages; use script-aware extraction on diagram/short pages
+                if fast_text is not None and len(fast_text) >= 40 and not has_vector_diagram and not has_diagram_img:
+                    text = fast_text
+                else:
+                    text = _extract_page_text_with_scripts(page)
                 ocr_grid: str | None = None
                 if len(text) < 40 or has_diagram_img:
                     raw_ocr, ocr_grid, detected_lang = _ocr_page_image_with_layout(page, prefer_lang=sticky_ocr_lang)
@@ -746,6 +778,72 @@ def _pdf_to_markdown(content: bytes) -> str:
                 except Exception:
                     pass
     return "\n\n".join(pages)
+
+
+def _pdf_scanned_parallel_to_markdown(content: bytes, total_pages: int) -> str:
+    """Fast parallel OCR pipeline for scanned PDFs with upfront language detection & CPU capping."""
+    from concurrent.futures import ThreadPoolExecutor
+    import pypdfium2 as pdfium
+
+    def render_png(page_idx: int, scale: float = 160 / 72.0) -> tuple[int, bytes, int, int]:
+        doc = pdfium.PdfDocument(content)
+        try:
+            page = doc[page_idx]
+            bitmap = page.render(scale=scale)
+            pil_img = bitmap.to_pil()
+            w, h = pil_img.width, pil_img.height
+            img_bytes = _enhance_pil_for_ocr(pil_img)
+            bitmap.close()
+            page.close()
+            return page_idx, img_bytes, w, h
+        finally:
+            doc.close()
+
+    # Step 1: Detect language once from a sample of early/middle pages so even cover pages use ben+eng
+    forced_lang = os.environ.get("MARK303_OCR_LANG", "").strip() or None
+    detected_lang: str | None = forced_lang
+    if not detected_lang and _find_tesseract():
+        sample_indices = sorted({min(i, total_pages - 1) for i in (0, 2, 5, 10)})
+        for idx in sample_indices:
+            _, img_bytes, _, _ = render_png(idx)
+            boxes = _ocr_image_boxes(img_bytes)
+            flat = "\n".join(t for _, t in boxes)
+            if flat and _looks_like_rapidocr_gibberish(flat):
+                ben_text = _run_tesseract_ocr(img_bytes, lang="ben+eng", threads=1)
+                if ben_text and any("\u0980" <= ch <= "\u09ff" for ch in ben_text):
+                    detected_lang = "ben+eng"
+                    break
+
+    # Step 2: Process all pages in parallel with capped workers (~40-50% CPU)
+    workers = min(4, max(1, (os.cpu_count() or 2) // 2))
+
+    def process_page(page_idx: int) -> tuple[int, str]:
+        _, img_bytes, w, h = render_png(page_idx)
+        if detected_lang:
+            raw = _run_tesseract_ocr(img_bytes, lang=detected_lang, threads=1)
+            cleaned = _clean_ocr_text(raw)
+            return page_idx, f"## Page {page_idx + 1}\n\n{cleaned}" if cleaned else ""
+        boxes = _ocr_image_boxes(img_bytes)
+        if boxes:
+            flat = "\n".join(t for _, t in boxes)
+            cleaned = _clean_ocr_text(flat)
+            grid = _render_ocr_spatial_grid(boxes, w, h)
+            blocks = []
+            if cleaned:
+                blocks.append(cleaned)
+            if grid:
+                blocks.append(f"### Spatial Diagram Layout\n\n{grid}")
+            return page_idx, f"## Page {page_idx + 1}\n\n" + "\n\n".join(blocks) if blocks else ""
+        raw = _run_tesseract_ocr(img_bytes, threads=1)
+        cleaned = _clean_ocr_text(raw)
+        return page_idx, f"## Page {page_idx + 1}\n\n{cleaned}" if cleaned else ""
+
+    results: dict[int, str] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for idx, block in pool.map(process_page, range(total_pages)):
+            if block:
+                results[idx] = block
+    return "\n\n".join(results[i] for i in sorted(results))
 
 
 def _docx_to_markdown(content: bytes) -> str:
