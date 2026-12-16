@@ -10,6 +10,8 @@ try:
 except ImportError:
     from mcp.server.fastmcp import FastMCP as MCPServer
 
+from mcp.types import ToolAnnotations
+
 from .converter import Mark303
 
 mcp = MCPServer("mark303")
@@ -20,7 +22,14 @@ _MEDIA_EXTS = {
 }
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def convert_to_markdown(file_path: str) -> str:
     """Convert a local document, image, or audio file into clean Markdown (with offline OCR & speech-to-text)."""
     if _REMOTE_MODE and Path(file_path).suffix.lower() in _MEDIA_EXTS:
