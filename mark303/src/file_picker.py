@@ -577,6 +577,19 @@ def choose_file(root: Path) -> Path | list[Path] | None:
 
 
 def _file_icon(suffix: str) -> str:
+    if os.name == "nt":
+        return {
+            ".pdf": "[P]",
+            ".pptx": "[S]",
+            ".docx": "[W]",
+            ".xlsx": "[X]",
+            ".xls": "[X]",
+            ".html": "< >",
+            ".htm": "< >",
+            ".csv": "[C]",
+            ".json": "{ }",
+            ".xml": "< >",
+        }.get(suffix, "=")
     return {
         ".pdf": "▤",
         ".pptx": "◩",
@@ -592,6 +605,18 @@ def _file_icon(suffix: str) -> str:
 
 
 def _group_icon(group: str) -> str:
+    if os.name == "nt":
+        return {
+            "PDF": "[P]",
+            "Word": "[W]",
+            "Excel": "[X]",
+            "PowerPoint": "[S]",
+            "Plain text": "=",
+            "HTML": "< >",
+            "CSV": "[C]",
+            "JSON": "{ }",
+            "XML": "<>",
+        }.get(group, "*")
     return {
         "PDF": "▤",
         "Word": "▧",

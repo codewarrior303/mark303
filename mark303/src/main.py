@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import os
 import sys
 import tempfile
 import threading
@@ -14,7 +15,24 @@ from .file_picker import EXTENSION_GROUP, choose_file
 from .output_paths import ensure_output_directories, markdown_output_path
 
 
+def _enable_windows_vt100() -> None:
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        for handle_id in (-11, -12):  # STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+            handle = kernel32.GetStdHandle(handle_id)
+            mode = ctypes.c_ulong()
+            if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+                kernel32.SetConsoleMode(handle, mode.value | 0x0004)
+    except Exception:
+        pass
+
+
 def main() -> int:
+    _enable_windows_vt100()
     parser = argparse.ArgumentParser(prog="m303", description="Convert supported files into Markdown.")
     parser.add_argument("source", nargs="?", help="Input file path")
     parser.add_argument("-o", "--output", type=Path, help="Custom Markdown output path")
