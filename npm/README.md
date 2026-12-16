@@ -1,4 +1,4 @@
-<div align="center">
+a<div align="center">
 
 # ⟦M303⟧ M A R K 3 0 3
 
@@ -39,7 +39,7 @@ Python does not need to be installed first. Mark303's installer sets up the requ
 ### Windows Command Prompt
 
 ```cmd
-curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/install.cmd --output "%TEMP%\mark303-install.cmd" && call "%TEMP%\mark303-install.cmd"
+curl.exe --fail --location --silent --show-error https://raw.githubusercontent.com/codewarrior303/mark303/main/install.cmd --output "%TEMP%\mark303-install.cmd" && call "%TEMP%\mark303-install.cmd"
 ```
 
 ### macOS or Linux
@@ -140,7 +140,7 @@ Connect Mark303 to **Claude code**, **Cursor**, **Codex**, **Antigravity**, or *
 ### Windows Command Prompt
 
 ```cmd
-curl.exe --fail --location https://raw.githubusercontent.com/codewarrior303/mark303/main/uninstall.cmd --output "%TEMP%\mark303-uninstall.cmd" && call "%TEMP%\mark303-uninstall.cmd"
+curl.exe --fail --location --silent --show-error https://raw.githubusercontent.com/codewarrior303/mark303/main/uninstall.cmd --output "%TEMP%\mark303-uninstall.cmd" && call "%TEMP%\mark303-uninstall.cmd"
 ```
 
 ### macOS or Linux
