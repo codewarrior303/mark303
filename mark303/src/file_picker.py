@@ -574,8 +574,6 @@ def choose_file(root: Path) -> Path | list[Path] | None:
                 termios.tcsetattr(0, termios.TCSANOW, old_attrs)
             except (ImportError, OSError):
                 os.write(1, b"\x1b[?1003l\x1b[?1006l\x1b[?1015l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m")
-        else:
-            os.write(1, b"\x1b[?1003l\x1b[?1006l\x1b[?1015l\x1b[?1002l\x1b[?1000l\x1b[?25h\x1b[0m")
 
 
 def _file_icon(suffix: str) -> str:
