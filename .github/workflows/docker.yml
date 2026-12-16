@@ -34,7 +34,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: codewarrior303/mark303
+          images: |
+            ghcr.io/codewarrior303/mark303
+            codewarrior303/mark303
           tags: |
             type=raw,value=latest
             type=ref,event=tag
