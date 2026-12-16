@@ -14,10 +14,10 @@ set "SUCCESS=%ESC%[1;38;2;228;196;119m"
 set "RESET=%ESC%[0m"
 
 echo.
-echo %ACCENT%              ⟦M303⟧  M A R K 3 0 3%RESET%
+echo %ACCENT%              [M303]  M A R K 3 0 3%RESET%
 echo %ACCENT%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%RESET%
 echo.
-echo %ACCENT%  ◆ 01%RESET%  %MUTED%Prepare the Python runtime%RESET%
+echo %ACCENT%  * 01%RESET%  %MUTED%Prepare the Python runtime%RESET%
 
 rem Preserve an existing CMD AutoRun configuration. Reinstall is safe when our loader is already registered.
 set "AUTORUN_CHECK=%TEMP%\mark303-autorun-%RANDOM%.txt"
@@ -71,7 +71,7 @@ set "UV_EXE=%UV_INSTALL_DIR%\uv.exe"
 
 :have_uv
 if not exist "%UV_TOOL_BIN_DIR%" mkdir "%UV_TOOL_BIN_DIR%"
-echo %ACCENT%  ◆ 02%RESET%  %MUTED%Download and install Mark303%RESET%
+echo %ACCENT%  * 02%RESET%  %MUTED%Download and install Mark303%RESET%
 mkdir "%WORK_DIR%\source" 2>nul
 set "SOURCE_ARCHIVE=%WORK_DIR%\source.zip"
 curl.exe --fail --location --silent --show-error "https://github.com/codewarrior303/mark303/archive/refs/heads/main.zip" --output "%SOURCE_ARCHIVE%"
@@ -106,7 +106,7 @@ if exist "%LOCALAPPDATA%\MarkItDown\mdinit.cmd" del "%LOCALAPPDATA%\MarkItDown\m
 if exist "%LOCALAPPDATA%\MarkItDown" rmdir "%LOCALAPPDATA%\MarkItDown" >nul 2>&1
 
 set "INSTALL_DIR=%LOCALAPPDATA%\Mark303"
-echo %ACCENT%  ◆ 03%RESET%  %MUTED%Configure the m303 command%RESET%
+echo %ACCENT%  * 03%RESET%  %MUTED%Configure the m303 command%RESET%
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if exist "%INSTALL_DIR%\mdinit.cmd" del "%INSTALL_DIR%\mdinit.cmd"
 set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
@@ -114,7 +114,7 @@ set "INIT_FILE=%INSTALL_DIR%\m303init.cmd"
 chcp 65001 >nul 2>&1
 set "INIT_SHORT="
 for %%I in ("%INIT_FILE%") do set "INIT_SHORT=%%~sI"
-echo(%INIT_SHORT%| findstr " " >nul
+echo(%INIT_SHORT%| findstr /c:" " >nul 2>&1
 if not errorlevel 1 (
     echo Could not create a short path for the CMD command loader.
     goto :fail
@@ -125,7 +125,7 @@ reg add "%REG_KEY%" /v AutoRun /t REG_SZ /d "call %INIT_SHORT%" /f >nul
 if errorlevel 1 goto :fail
 
 call "%INIT_FILE%"
-echo %ACCENT%  ◆ 04%RESET%  %MUTED%Create your Documents\Mark303 folders%RESET%
+echo %ACCENT%  * 04%RESET%  %MUTED%Create your Documents\Mark303 folders%RESET%
 set "OUTPUT_DIR=%USERPROFILE%\Documents\Mark303"
 if not exist "%OUTPUT_DIR%" (
     mkdir "%OUTPUT_DIR%"
@@ -146,12 +146,12 @@ if errorlevel 1 (
     if not exist "%ProgramFiles%\Tesseract-OCR\tesseract.exe" (
         where winget >nul 2>&1
         if not errorlevel 1 (
-            echo %ACCENT%  ◆ 05%RESET%  %MUTED%Install Tesseract OCR for Bangla ^& multilingual PDFs%RESET%
+            echo %ACCENT%  * 05%RESET%  %MUTED%Install Tesseract OCR for Bangla ^& multilingual PDFs%RESET%
             winget install -e --id UB-Mannheim.TesseractOCR --accept-source-agreements --accept-package-agreements --silent >nul 2>&1
         )
     )
 )
-echo %SUCCESS%  ✓  Installing Mark303 and dependencies%RESET%
+echo %SUCCESS%  [OK]  Installing Mark303 and dependencies%RESET%
 echo.
 echo %SUCCESS%  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%RESET%
 echo %SUCCESS%                 MARK303 IS READY%RESET%
